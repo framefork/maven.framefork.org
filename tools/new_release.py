@@ -32,7 +32,7 @@ def prepare(library_name, versions, root="."):
         settings.check_version(version)
         if (Path(root) / records.path_of(library.name, version)).exists():
             raise Refused(f"{library.name} {version} has a record already")
-    branch = f"publish/{library.name}-{versions[0]}" + (f"-and-{len(versions) - 1}-more" if len(versions) > 1 else "")
+    branch = branch_of(library, versions)
     if git("branch", "--list", branch, root=root):
         raise Refused(f"the branch {branch} exists already, from an earlier run. If nobody needs it: git branch -D {branch}")
     texts = {}
@@ -40,13 +40,22 @@ def prepare(library_name, versions, root="."):
         texts[records.path_of(library.name, version)] = records.derive(settings, library, version)
         print(f"{library.name} {version}: checked", flush=True)
 
-    what = f"{library.name} {', '.join(versions)}"
-    commit(branch, base, texts, f"Publish {what}", root)
-    body = f"Merging this pull request publishes {what} on https://maven.framefork.org for good. A published version cannot be changed or removed."
+    title, body = pull_request(library, versions)
+    commit(branch, base, texts, title, root)
     return [
         ["git", "push", "origin", f"refs/heads/{branch}:refs/heads/{branch}"],
-        ["gh", "pr", "create", "--base", "main", "--head", branch, "--title", f"Publish {what}", "--body", body],
+        ["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body],
     ]
+
+
+def branch_of(library, versions):
+    return f"publish/{library.name}-{versions[0]}" + (f"-and-{len(versions) - 1}-more" if len(versions) > 1 else "")
+
+
+def pull_request(library, versions):
+    """(title, text)"""
+    what = f"{library.name} {', '.join(versions)}"
+    return f"Publish {what}", f"Merging this pull request publishes {what} on https://maven.framefork.org for good. A published version cannot be changed or removed."
 
 
 def commit(branch, base, texts, message, root):

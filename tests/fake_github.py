@@ -39,20 +39,22 @@ elif arguments[:3] == ["api", "--hostname", "github.com"]:
         print(failure["output"])
         if failure["error"]:
             sys.exit(failure["error"])
-    elif path.removesuffix("?per_page=100") not in state["api"]:
+    elif (path := path[:-len("?per_page=100")] if path[1:].endswith("per_page=100") else path) not in state["api"]:
         if "/commits/" in path:
             sys.exit("gh: No commit found for SHA: " + path.split("/commits/")[1] + " (HTTP 422)")
         print('{{"message":"Not Found","status":"404"}}')
         sys.exit("gh: Not Found (HTTP 404)")
     else:
-        answer = state["api"][path.removesuffix("?per_page=100")]
+        answer = state["api"][path]
         if isinstance(answer, list):
-            if arguments[3:] != ["--paginate", "--slurp", path] or not path.endswith("?per_page=100"):
+            if arguments[3:5] != ["--paginate", "--slurp"] or not arguments[-1].endswith("per_page=100"):
                 sys.exit("a list without all of its pages")
             answer = [answer[i:i + 2] for i in range(0, len(answer), 2)] or [[]]
         print(json.dumps(answer))
 elif arguments[:2] == ["pr", "create"]:
-    sys.exit(state.get("pull request", 0))
+    if failure := state.get("pull request"):
+        sys.exit("no pull request\n" if isinstance(failure, int) else failure)
+    print("https://github.com/framefork/maven.framefork.org/pull/9")
 else:
     sys.exit("unexpected: " + repr(arguments))
 '''
