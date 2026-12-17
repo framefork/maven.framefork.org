@@ -16,13 +16,22 @@ ARTIFACT = re.compile(r"[a-z][A-Za-z0-9._-]*(?:/[A-Za-z](?:[A-Za-z0-9._-]*[A-Za-
 @dataclass(frozen=True, kw_only=True)
 class Library:
     name: str
+    title: str
+    summary: str
+    settings_plugin: str
     repository: str
     repository_id: int
     default_branch: str
     known_lost_releases: list[str] = field(default_factory=list)  # versions
     signing_key: str
-    artifacts: list[str]
+    artifacts: dict[str, str]  # directory: description
     maven_central_versions: list[str]
+    withdrawn: dict[str, str] = field(default_factory=dict)  # version: reason
+
+    @property
+    def settings_artifact(self):
+        """What Gradle asks for when a build applies the settings plugin."""
+        return f"{self.settings_plugin.replace('.', '/')}/{self.settings_plugin}.gradle.plugin"
 
 
 @dataclass(frozen=True)
@@ -45,10 +54,20 @@ class Configuration:
             raise Refused(f"version {version}: the bucket has no lock rules for versions that start with {version[0]}. Add them, then add the digit to lock_digits in libraries.toml")
 
 
+def version_key(version):
+    """Sorts versions like Maven does (ComparableVersion). That few lines are enough for it is because VERSION allows so little."""
+    numbers, _, qualifier = version.partition("-")
+    numbers = [int(number) for number in numbers.split(".")]
+    while numbers and not numbers[-1]:  # for Maven, 1.0 and 1.0.0 are the same
+        numbers.pop()
+    kind, number = re.fullmatch("([a-z]*)-?([0-9]*)", qualifier).groups()
+    return numbers, ["alpha", "beta", "milestone", "rc", ""].index(kind), int(number or 0), version
+
+
 def load(root):
     """The configuration in the checkout of this repository at root."""
     try:
-        raw = tomllib.loads((Path(root) / "libraries.toml").read_text())
+        raw = tomllib.loads((Path(root) / "libraries.toml").read_text(encoding="utf-8"))
         libraries = [Library(**entry) for entry in raw.pop("library")]
         configuration = Configuration(**raw, libraries=libraries, keys=Path(root) / "keys")
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, TypeError, KeyError) as e:
@@ -69,16 +88,21 @@ def load(root):
     }.items():
         if twice := {value for value in values if values.count(value) > 1}:
             raise Refused(f"libraries.toml: {what} {min(twice)} is there twice, upper and lower case aside. Two releases could publish the same files")
+    # The page of a library must not lie inside the Maven repository, or hide a part of it.
+    if taken := {library.name for library in libraries} & {artifact.split("/")[0].lower() for library in libraries for artifact in library.artifacts}:
+        raise Refused(f"libraries.toml: name {min(taken)} is also the first directory of an artifact")
     return configuration
 
 
 def check_types(table):
-    for field in fields(table):
-        value = getattr(table, field.name)
-        if field.type in (str, int) and type(value) is not field.type:
-            raise Refused(f"libraries.toml: {field.name} has to be {'a text' if field.type is str else 'a whole number'}, not {quoted(value)}")
-        if field.type == list[str] and (type(value) is not list or any(type(item) is not str for item in value)):
-            raise Refused(f"libraries.toml: {field.name} has to be a list of texts, not {quoted(value)}")
+    for column in fields(table):
+        value = getattr(table, column.name)
+        if column.type in (str, int) and type(value) is not column.type:
+            raise Refused(f"libraries.toml: {column.name} has to be {'a text' if column.type is str else 'a whole number'}, not {quoted(value)}")
+        if column.type == list[str] and (type(value) is not list or any(type(item) is not str for item in value)):
+            raise Refused(f"libraries.toml: {column.name} has to be a list of texts, not {quoted(value)}")
+        if column.type == dict[str, str] and (type(value) is not dict or any(type(item) is not str for item in value.values())):
+            raise Refused(f"libraries.toml: {column.name} has to be a table of texts, not {quoted(value)}")
 
 
 def check_library(library, configuration):
@@ -93,7 +117,11 @@ def check_library(library, configuration):
             raise Refused(f"libraries.toml: {quoted(library.name)}: {what} {quoted(value)} is not valid")
     if not library.artifacts:
         raise Refused(f"libraries.toml: {library.name}: no artifacts")
+    if not all(text.strip() for text in (library.title, library.summary, *library.artifacts.values(), *library.withdrawn.values())):
+        raise Refused(f"libraries.toml: {library.name}: the title, the summary, a description or a reason is empty")
+    if library.settings_artifact not in library.artifacts:
+        raise Refused(f"libraries.toml: {library.name}: settings_plugin {quoted(library.settings_plugin)} is not one of its artifacts")
     if library.repository_id < 1:
         raise Refused(f"libraries.toml: {library.name}: repository_id is not valid. `gh api repos/{library.repository} --jq .id` prints it")
-    for version in (*library.maven_central_versions, *library.known_lost_releases):
+    for version in (*library.maven_central_versions, *library.withdrawn, *library.known_lost_releases):
         configuration.check_version(version)

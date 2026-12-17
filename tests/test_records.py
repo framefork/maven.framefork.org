@@ -7,7 +7,7 @@ import configuration
 import records
 from fake_github import COMMIT, WithGitHub
 from refused import Refused
-from support import ARTIFACT, JAR, OLD_VERSION, POM, VERSION
+from support import ARTIFACT, JAR, MARKER, OLD_VERSION, POM, VERSION
 
 TAG = f"repos/framefork/acorn/releases/tags/v{VERSION}"
 
@@ -134,6 +134,29 @@ class ReadTest(WithGitHub):
         self.add_release(OLD_VERSION)
         (self.path.parent / f"{OLD_VERSION}.json").write_text(records.derive(self.settings, self.settings.library("acorn"), OLD_VERSION))
         self.assertEqual([record["version"] for record in records.load_all(self.root, self.settings)], [OLD_VERSION, VERSION])
+
+    def test_withdrawn_versions(self):
+        self.path.write_text(self.text)
+        file = self.root / "libraries.toml"
+        good = file.read_text()
+        for versions, message in {("0.3.0",): "0.3.0 is withdrawn, but was never published", (VERSION,): "every version with the settings plugin is withdrawn"}.items():
+            file.write_text(good + "[library.withdrawn]\n" + "".join(f'"{version}" = "broken"\n' for version in versions))
+            with self.assertRaisesRegex(Refused, message):
+                records.load_all(self.root, configuration.load(self.root))
+        self.add_release(OLD_VERSION)
+        (self.path.parent / f"{OLD_VERSION}.json").write_text(records.derive(self.settings, self.settings.library("acorn"), OLD_VERSION))
+        self.assertEqual(len(records.load_all(self.root, configuration.load(self.root))), 2)
+
+    def test_the_version_that_is_left_has_to_have_the_settings_plugin(self):
+        self.add_release(OLD_VERSION)
+        (self.path.parent / f"{OLD_VERSION}.json").write_text(records.derive(self.settings, self.settings.library("acorn"), OLD_VERSION))
+        files = json.loads(self.text)["files"]
+        self.path.write_text(self.changed(files={path: file for path, file in files.items() if not path.startswith(MARKER + "/")}))
+        self.assertEqual(len(records.load_all(self.root, self.settings)), 2)
+        with (self.root / "libraries.toml").open("a") as file:
+            file.write(f'[library.withdrawn]\n"{OLD_VERSION}" = "broken"\n')
+        with self.assertRaisesRegex(Refused, "every version with the settings plugin is withdrawn"):
+            records.load_all(self.root, configuration.load(self.root))
 
     def test_other_form(self):
         for text in (self.text + "\n", self.text.replace('{"size"', '{ "size"', 1), self.text.replace('"tag"', '"more": 1,\n  "tag"'), json.dumps(json.loads(self.text)),

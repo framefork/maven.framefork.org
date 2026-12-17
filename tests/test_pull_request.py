@@ -309,7 +309,7 @@ class CheckTest(PullRequestTest):
     def test_configuration_against_a_published_record(self):
         self.with_published()
         file = self.root / "libraries.toml"
-        file.write_text(file.read_text().replace('"org/framefork/acorn", ', ""))
+        file.write_text(file.read_text().replace('"org/framefork/acorn" = "The code."', ""))
         self.commit()
         self.refuses("0.2.0.json': org/framefork/acorn/0.2.0/.* acorn may not publish there")
 

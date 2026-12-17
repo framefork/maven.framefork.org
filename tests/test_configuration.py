@@ -11,14 +11,20 @@ signer_workflow = "framefork/x/.github/workflows/release.yml"
 lock_digits = ["0", "1"]
 [[library]]
 name = "acorn"
+title = "Acorn"
+summary = "Grows."
+settings_plugin = "org.framefork.acorn"
 repository = "framefork/acorn"
 repository_id = 7
 default_branch = "main"
 signing_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 maven_central_versions = ["0.1.0"]
-artifacts = ["org/framefork/acorn"]
+[library.artifacts]
+"org/framefork/acorn" = "The code."
+"org/framefork/acorn/org.framefork.acorn.gradle.plugin" = "The plugin."
 '''
-SECOND = VALID[VALID.index("[[library]]"):].replace('"acorn"', '"oak"').replace("framefork/acorn", "framefork/oak").replace("= 7", "= 8")
+ARTIFACTS = VALID[VALID.index("[library.artifacts]"):]
+SECOND = VALID[VALID.index("[[library]]"):].replace('"acorn"', '"oak"').replace("framefork/acorn", "framefork/oak").replace("framefork.acorn", "framefork.oak").replace("= 7", "= 8")
 
 
 def load(text):
@@ -65,7 +71,7 @@ class ConfigurationTest(unittest.TestCase):
             ('"main"', '"--help"', "default_branch '--help'"),
             ('"main"', '"main"\nknown_lost_releases = ["v0.8.0"]', "version 'v0.8.0'"),
             ("A" * 40, "A" * 16, "signing_key"),
-            ('["org/framefork/acorn"]', "[]", "no artifacts"),
+            (ARTIFACTS, "[library.artifacts]", "no artifacts"),
             ('["0", "1"]', "[]", "lock_digits has to be"),
             ('["0", "1"]', '["0", "10"]', "lock_digits has to be"),
             ("framefork/x/", "somebody/x/", "signer_workflow"),
@@ -77,7 +83,16 @@ class ConfigurationTest(unittest.TestCase):
             ('["0", "1"]', '"01"', "lock_digits has to be a list of texts"),
             ('["0", "1"]', "[0]", "lock_digits has to be a list of texts"),
             ('["0.1.0"]', "[1]", "maven_central_versions has to be a list of texts"),
-            ('["org/framefork/acorn"]', '"org/framefork/acorn"', "artifacts has to be a list of texts"),
+            (ARTIFACTS, 'artifacts = ["org/framefork/acorn"]', "artifacts has to be a table of texts"),
+            ('"The code."', "5", "artifacts has to be a table of texts"),
+            ('"The code."', '" "', "a description or a reason is empty"),
+            ('"Acorn"', '""', "the title, the summary, a description or a reason is empty"),
+            (ARTIFACTS, ARTIFACTS + '[library.withdrawn]\n"0.2.0" = ""\n', "a description or a reason is empty"),
+            (ARTIFACTS, ARTIFACTS + '[library.withdrawn]\n"0.2.0" = 5\n', "withdrawn has to be a table of texts"),
+            (ARTIFACTS, ARTIFACTS + '[library.withdrawn]\n"v0.2.0" = "x"\n', "version 'v0.2.0'"),
+            ('"Grows."', '""', "the title, the summary, a description or a reason is empty"),
+            ('"org.framefork.acorn"', '"org.framefork"', "settings_plugin 'org.framefork' is not one of its artifacts"),
+            ('name = "acorn"', 'name = "org"', "name org is also the first directory of an artifact"),
             ('"acorn"', '"x\\n::error::y"', r"name 'x\\n::error::y'"),
             ('"acorn"', f'"{"X" * 9000}"', r"X\.\.\. \(9002 characters\)"),
         ]:
@@ -91,9 +106,9 @@ class ConfigurationTest(unittest.TestCase):
                 self.refuses(VALID.replace("org/framefork/acorn", artifact), "artifact")
 
     def test_nothing_belongs_to_two_libraries(self):
-        self.refuses(VALID + SECOND.replace("org/framefork/oak", "org/framefork/acorn"), "artifact org/framefork/acorn is there twice")
+        self.refuses(VALID + SECOND.replace('"org/framefork/oak"', '"org/framefork/acorn"'), "artifact org/framefork/acorn is there twice")
         self.refuses(VALID + SECOND.replace('"framefork/oak"', '"framefork/acorn"'), "repository framefork/acorn is there twice")
-        self.refuses(VALID + SECOND.replace("org/framefork/oak", "org/framefork/Acorn"), "artifact org/framefork/acorn is there twice, upper and lower case aside")
+        self.refuses(VALID + SECOND.replace('"org/framefork/oak"', '"org/framefork/Acorn"'), "artifact org/framefork/acorn is there twice, upper and lower case aside")
         self.refuses(VALID + SECOND.replace('"framefork/oak"', '"framefork/Acorn"'), "repository framefork/acorn is there twice")
         self.refuses(VALID + SECOND.replace("= 8", "= 7"), "repository_id 7 is there twice")
         self.refuses(VALID + SECOND.replace('name = "oak"', 'name = "acorn"'), "name acorn is there twice")
@@ -107,6 +122,12 @@ class ConfigurationTest(unittest.TestCase):
                 check(version)
         with self.assertRaisesRegex(Refused, "no lock rules for versions that start with 2"):
             check("2.0.0")
+
+    def test_order_of_versions(self):
+        """The order of Maven's ComparableVersion, compared with Maven 3.9.15 itself. The pairs are the same version for Maven, so there the text decides."""
+        ordered = ["0.0.1", "0.1.0", "0.2.0", "0.9.0", "0.10.0", "0.10.1-alpha-1", "0.10.1-alpha-2", "0.10.1-alpha-10", "0.10.1-beta-1", "0.10.1-milestone-1", "0.10.1-rc-1", "0.10.1-rc-2",
+                   "0.10.1", "0.10.1.1", "1.0-rc-1", "1.0.0-rc1", "1.0", "1.0.0", "1.0.1", "1.1", "1.2.3.4", "1.10", "2.0.0", "10.0.0"]
+        self.assertEqual(sorted(reversed(ordered), key=configuration.version_key), ordered)
 
 
 if __name__ == "__main__":

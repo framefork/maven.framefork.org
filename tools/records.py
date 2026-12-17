@@ -128,4 +128,12 @@ def load_all(root, configuration):
     """All records, sorted by path. One that is wrong refuses all, because nothing else says what may be in the bucket."""
     root = Path(root)
     paths = [path for path in (root / DIRECTORY).rglob("*") if path.is_symlink() or not path.is_dir()]
-    return [read(root, path.relative_to(root).as_posix(), configuration) for path in sorted(paths)]
+    known = [read(root, path.relative_to(root).as_posix(), configuration) for path in sorted(paths)]
+    for library in configuration.libraries:
+        published = {record["version"] for record in known if record["library"] == library.name}
+        if unknown := library.withdrawn.keys() - published:
+            raise Refused(f"libraries.toml: {library.name}: {min(unknown)} is withdrawn, but was never published")
+        usable = {path.split("/")[-2] for record in known if record["library"] == library.name for path in record["files"] if path.startswith(library.settings_artifact + "/")}
+        if library.withdrawn and not usable - library.withdrawn.keys():
+            raise Refused(f"libraries.toml: {library.name}: every version with the settings plugin is withdrawn. One has to stay, so publish a good one first")
+    return known

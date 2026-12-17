@@ -59,12 +59,17 @@ else:
 LIBRARY = '''
 [[library]]
 name = "{name}"
+title = "The {name}"
+summary = "Grows."
+settings_plugin = "org.framefork.{name}"
 repository = "framefork/{name}"
 repository_id = {id}
 default_branch = "main"
 signing_key = "{key}"
 maven_central_versions = ["{old}"]
-artifacts = ["org/framefork/{name}", "org/framefork/{name}/org.framefork.{name}.gradle.plugin"]
+[library.artifacts]
+"org/framefork/{name}" = "The code."
+"org/framefork/{name}/org.framefork.{name}.gradle.plugin" = "The plugin."
 '''
 
 

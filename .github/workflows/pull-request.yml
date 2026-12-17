@@ -44,3 +44,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -B tools/check_pull_request.py 'HEAD^1'
+
+      # To look at before merging: download and unpack it, run `python3 -m http.server` in that directory, and open http://localhost:8000.
+      - name: Make the pages
+        run: python -B tools/pages.py "$RUNNER_TEMP/pages"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages
+          path: ${{ runner.temp }}/pages
+          if-no-files-found: error
+          retention-days: 14
