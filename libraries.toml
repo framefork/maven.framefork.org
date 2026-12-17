@@ -1,0 +1,27 @@
+# What may be published, and by whom. The checks refuse everything that is not listed here.
+
+# The workflow that has to have attested every release. All libraries call this one.
+signer_workflow = "framefork/framefork-gradle-plugins/.github/workflows/shared-maven-repository-release.yml"
+
+# The bucket has one lock rule for each artifact directory and each of these first digits of a version, for example org/framefork/build/<artifact>/0.
+# Without a lock rule, the upload key could overwrite a published version. So a version that starts with a digit that is not here is refused.
+# A bucket can have at most 1,000 lock rules. Each artifact directory needs ten, so that is enough for 100 of them.
+lock_digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+[[library]]
+name = "gradle-plugins"
+repository = "framefork/framefork-gradle-plugins"
+repository_id = 1291430427    # stays the same when the repository is renamed, and differs if somebody creates a new one with the old name
+default_branch = "main"       # the only branch that may release
+signing_key = "E8457D2A038F2D3DAA2994120FDC1B69A9BFA044"    # keys/<fingerprint>.asc has the public key
+# These versions were released to Maven Central before this repository existed, so they have no attestation. Instead, each of their files has to be the
+# same as on Maven Central. Never add a version here: it would lose the proof of where it was built.
+maven_central_versions = ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0", "0.7.0", "0.7.1", "0.7.2", "0.7.3"]
+# The directories that the library may publish to: the group with slashes, then the artifact. A new one also needs its lock rules.
+artifacts = [
+    "org/framefork/build/framefork-gradle-plugins",
+    "org/framefork/build/org.framefork.build.gradle.plugin",
+    "org/framefork/build/library-published/org.framefork.build.library-published.gradle.plugin",
+    "org/framefork/build/library-internal/org.framefork.build.library-internal.gradle.plugin",
+    "org/framefork/build/auto-service/org.framefork.build.auto-service.gradle.plugin",
+]

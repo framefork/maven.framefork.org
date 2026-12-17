@@ -1,0 +1,98 @@
+"""Reads libraries.toml and refuses a configuration that would weaken the checks."""
+import re
+import tomllib
+from dataclasses import dataclass, fields
+from pathlib import Path
+
+from refused import Refused, quoted
+
+# [0-9] and not \d, which also matches the digits of other scripts. No leading zeros, because Maven takes 0.08 and 0.8 for the same version.
+NUMBER = "(?:0|[1-9][0-9]*)"
+VERSION = re.compile(rf"{NUMBER}(?:\.{NUMBER}){{1,3}}(?:-(?:alpha|beta|milestone|rc)-?{NUMBER})?")
+# A name in an artifact directory does not start with a digit, so no artifact can lie inside a version directory of another one.
+ARTIFACT = re.compile(r"[a-z][A-Za-z0-9._-]*(?:/[A-Za-z](?:[A-Za-z0-9._-]*[A-Za-z0-9])?){2,}")
+
+
+@dataclass(frozen=True)
+class Library:
+    name: str
+    repository: str
+    repository_id: int
+    default_branch: str
+    signing_key: str
+    artifacts: list[str]
+    maven_central_versions: list[str]
+
+
+@dataclass(frozen=True)
+class Configuration:
+    signer_workflow: str
+    lock_digits: list[str]
+    libraries: list[Library]
+    keys: Path
+
+    def library(self, name):
+        for library in self.libraries:
+            if library.name == name:
+                return library
+        raise Refused(f"{quoted(name)} is not a library in libraries.toml")
+
+    def check_version(self, version):
+        if not VERSION.fullmatch(version):
+            raise Refused(f"version {quoted(version)}: expected a version like 1.2, 1.2.3 or 1.2.3.4, optionally with -alpha-1, -beta-1, -milestone-1 or -rc-1")
+        if version[0] not in self.lock_digits:
+            raise Refused(f"version {version}: the bucket has no lock rules for versions that start with {version[0]}. Add them, then add the digit to lock_digits in libraries.toml")
+
+
+def load(root):
+    """The configuration in the checkout of this repository at root."""
+    try:
+        raw = tomllib.loads((Path(root) / "libraries.toml").read_text())
+        libraries = [Library(**entry) for entry in raw.pop("library")]
+        configuration = Configuration(**raw, libraries=libraries, keys=Path(root) / "keys")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, TypeError, KeyError) as e:
+        raise Refused(f"libraries.toml: {quoted(e)}")
+    for table in (configuration, *libraries):
+        check_types(table)
+    if not configuration.lock_digits or not all(re.fullmatch("[0-9]", digit) for digit in configuration.lock_digits):
+        raise Refused("libraries.toml: lock_digits has to be a list of single digits")
+    if not re.fullmatch(r"framefork/[A-Za-z0-9._-]+/\.github/workflows/[A-Za-z0-9._-]+\.yml", configuration.signer_workflow):
+        raise Refused("libraries.toml: signer_workflow has to be a workflow file of a framefork repository")
+    for library in libraries:
+        check_library(library, configuration)
+    for what, values in {
+        "name": [library.name for library in libraries],
+        "repository": [library.repository.lower() for library in libraries],  # GitHub does not distinguish them
+        "repository_id": [str(library.repository_id) for library in libraries],
+        "artifact": [artifact.lower() for library in libraries for artifact in library.artifacts],  # macOS and Windows do not distinguish them
+    }.items():
+        if twice := {value for value in values if values.count(value) > 1}:
+            raise Refused(f"libraries.toml: {what} {min(twice)} is there twice, upper and lower case aside. Two releases could publish the same files")
+    return configuration
+
+
+def check_types(table):
+    for field in fields(table):
+        value = getattr(table, field.name)
+        if field.type in (str, int) and type(value) is not field.type:
+            raise Refused(f"libraries.toml: {field.name} has to be {'a text' if field.type is str else 'a whole number'}, not {quoted(value)}")
+        if field.type == list[str] and (type(value) is not list or any(type(item) is not str for item in value)):
+            raise Refused(f"libraries.toml: {field.name} has to be a list of texts, not {quoted(value)}")
+
+
+def check_library(library, configuration):
+    for what, value, pattern in [
+        ("name", library.name, "[a-z][a-z0-9-]*"),
+        ("repository", library.repository, "framefork/[A-Za-z0-9._-]+"),
+        ("default_branch", library.default_branch, "[A-Za-z0-9][A-Za-z0-9._/-]*"),
+        ("signing_key", library.signing_key, "[0-9A-F]{40}"),
+        *(("artifact", artifact, ARTIFACT) for artifact in library.artifacts),
+    ]:
+        if not re.fullmatch(pattern, value):
+            raise Refused(f"libraries.toml: {quoted(library.name)}: {what} {quoted(value)} is not valid")
+    if not library.artifacts:
+        raise Refused(f"libraries.toml: {library.name}: no artifacts")
+    if library.repository_id < 1:
+        raise Refused(f"libraries.toml: {library.name}: repository_id is not valid. `gh api repos/{library.repository} --jq .id` prints it")
+    for version in library.maven_central_versions:
+        configuration.check_version(version)
