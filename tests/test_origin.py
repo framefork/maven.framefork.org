@@ -9,6 +9,7 @@ from unittest import mock
 
 import support
 import origin
+import web
 from refused import Refused
 from support import OLD_VERSION, SIGNER, FakeGh, attestation
 
@@ -92,8 +93,8 @@ class MavenCentralTest(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        for name, value in {"MAVEN_CENTRAL": f"http://127.0.0.1:{server.server_port}", "RETRY_SECONDS": 0}.items():
-            patch = mock.patch.object(origin, name, value)
+        for name, value in {(origin, "MAVEN_CENTRAL"): f"http://127.0.0.1:{server.server_port}", (web, "RETRY_SECONDS"): 0}.items():
+            patch = mock.patch.object(*name, value)
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -130,15 +131,15 @@ class MavenCentralTest(unittest.TestCase):
             with self.subTest(answer):
                 with mock.patch.object(Central, "failures", [answer]):
                     self.check(self.files)
-                with mock.patch.object(Central, "failures", [answer] * 4), self.assertRaisesRegex(Refused, "cannot compare .* with Maven Central: .*Try again later"):
+                with mock.patch.object(Central, "failures", [answer] * 4), self.assertRaisesRegex(Refused, "cannot read http://127.0.0.1:.*: .*Try again later"):
                     self.check(self.files)
 
     def test_outage_is_not_a_missing_file(self):
         with mock.patch.object(Central, "failures", [503, 429]):
             self.check(self.files)
-        with mock.patch.object(Central, "failures", [503] * 4), self.assertRaisesRegex(Refused, "cannot compare .* with Maven Central: HTTP 503. Try again later"):
+        with mock.patch.object(Central, "failures", [503] * 4), self.assertRaisesRegex(Refused, "cannot read http://127.0.0.1:.*: HTTP 503. Try again later"):
             self.check(self.files)
-        with mock.patch.object(origin, "MAVEN_CENTRAL", "http://127.0.0.1:1"), self.assertRaisesRegex(Refused, "cannot compare .*refused"):
+        with mock.patch.object(origin, "MAVEN_CENTRAL", "http://127.0.0.1:1"), self.assertRaisesRegex(Refused, "cannot read .*refused"):
             self.check(self.files)
 
 

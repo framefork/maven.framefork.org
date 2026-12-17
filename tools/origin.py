@@ -1,13 +1,10 @@
 """Checks where a release comes from: from the shared release workflow, or, for a fixed list of old versions, from Maven Central."""
-import http.client
 import json
 import re
 import subprocess
 import tempfile
-import time
-import urllib.error
-import urllib.request
 
+import web
 from configuration import VERSION
 from refused import Refused, quoted
 
@@ -57,24 +54,4 @@ def check_maven_central(files, library, version):
 
 
 def fetch(path, size):
-    """At most one byte more than size, which is enough to see a difference. None if Maven Central does not have the file."""
-    for attempt in range(1, 5):
-        try:
-            with urllib.request.urlopen(f"{MAVEN_CENTRAL}/{path}", timeout=60) as response:
-                content = response.read(size + 1)
-                if len(content) > size or not response.length:  # length: what is still missing according to the server
-                    return content
-                problem = "the answer was cut off"
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return None
-            problem = f"HTTP {e.code}"
-            if e.code != 429 and e.code < 500:
-                break
-        except (OSError, http.client.HTTPException) as e:
-            problem = quoted(e)
-        time.sleep(attempt * RETRY_SECONDS)
-    raise Refused(f"cannot compare {path} with Maven Central: {problem}. Try again later")
-
-
-RETRY_SECONDS = 5
+    return web.get(f"{MAVEN_CENTRAL}/{path}", size)

@@ -1,7 +1,7 @@
 """Reads libraries.toml and refuses a configuration that would weaken the checks."""
 import re
 import tomllib
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from refused import Refused, quoted
@@ -13,12 +13,13 @@ VERSION = re.compile(rf"{NUMBER}(?:\.{NUMBER}){{1,3}}(?:-(?:alpha|beta|milestone
 ARTIFACT = re.compile(r"[a-z][A-Za-z0-9._-]*(?:/[A-Za-z](?:[A-Za-z0-9._-]*[A-Za-z0-9])?){2,}")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Library:
     name: str
     repository: str
     repository_id: int
     default_branch: str
+    known_lost_releases: list[str] = field(default_factory=list)  # versions
     signing_key: str
     artifacts: list[str]
     maven_central_versions: list[str]
@@ -94,5 +95,5 @@ def check_library(library, configuration):
         raise Refused(f"libraries.toml: {library.name}: no artifacts")
     if library.repository_id < 1:
         raise Refused(f"libraries.toml: {library.name}: repository_id is not valid. `gh api repos/{library.repository} --jq .id` prints it")
-    for version in library.maven_central_versions:
+    for version in (*library.maven_central_versions, *library.known_lost_releases):
         configuration.check_version(version)

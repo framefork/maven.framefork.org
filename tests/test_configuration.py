@@ -63,6 +63,7 @@ class ConfigurationTest(unittest.TestCase):
             ("framefork/acorn", "somebody/acorn", "repository 'somebody/acorn'"),
             ("= 7", '= "7"', "repository_id has to be a whole number"),
             ('"main"', '"--help"', "default_branch '--help'"),
+            ('"main"', '"main"\nknown_lost_releases = ["v0.8.0"]', "version 'v0.8.0'"),
             ("A" * 40, "A" * 16, "signing_key"),
             ('["org/framefork/acorn"]', "[]", "no artifacts"),
             ('["0", "1"]', "[]", "lock_digits has to be"),

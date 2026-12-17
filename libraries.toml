@@ -13,6 +13,8 @@ name = "gradle-plugins"
 repository = "framefork/framefork-gradle-plugins"
 repository_id = 1291430427    # stays the same when the repository is renamed, and differs if somebody creates a new one with the old name
 default_branch = "main"       # the only branch that may release
+# known_lost_releases = ["0.8.0"] says that we know that the release on GitHub is gone. The Maven repository then has the only copy of its files. The weekly
+# status report is red until the version is listed here, and names it as a warning from then on.
 signing_key = "E8457D2A038F2D3DAA2994120FDC1B69A9BFA044"    # keys/<fingerprint>.asc has the public key
 # These versions were released to Maven Central before this repository existed, so they have no attestation. Instead, each of their files has to be the
 # same as on Maven Central. Never add a version here: it would lose the proof of where it was built.
