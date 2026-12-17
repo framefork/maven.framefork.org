@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="description" content="$summary"/>
 <title>$title</title>
-<link rel="icon" href="data:,"/>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
 <style>
 :root { color-scheme: light dark; --text: #1d2327; --muted: #59636b; --line: #d6dbdf; --code: #f3f5f6; --link: #0b5c8a; --page: #ffffff }
 @media (prefers-color-scheme: dark) { :root { --text: #e3e6e8; --muted: #a0a9b0; --line: #3a4147; --code: #22272b; --link: #7cc0ea; --page: #15191c } }
@@ -16,6 +17,10 @@ h2 { font-size: 1.2rem; margin: 2.2rem 0 .5rem }
 code, pre { font: .875rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace }
 :not(pre) > code { overflow-wrap: anywhere }
 pre { background: var(--code); padding: .9rem 1rem; overflow-x: auto; border-radius: 4px }
+details { border: 1px solid var(--line); border-radius: 4px; margin: .5rem 0; padding: 0 1rem }
+details[open] { padding-bottom: .3rem }
+summary { cursor: pointer; font-weight: 600; margin: 0 -1rem; padding: .6rem 1rem }
+summary + p { margin-top: .2rem }
 table { border-collapse: collapse; width: 100% }
 th, td { text-align: left; vertical-align: top; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid var(--line) }
 th:last-child, td:last-child { padding-right: 0 }

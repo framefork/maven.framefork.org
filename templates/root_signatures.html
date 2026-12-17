@@ -1,0 +1,14 @@
+<details>
+<summary>Gradle: check the signatures of the $title</summary>
+<p>Gradle plugins run code in your build. With two files in the directory <code>gradle/</code>, Gradle refuses a plugin of the group <code>$settings_plugin</code> if it is not signed with framefork's key, or if somebody changed it. In the root directory of your build:</p>
+<pre tabindex="0"><code id="signatures-$name">curl -fsS --create-dirs --output-dir gradle --remote-name-all \
+    https://raw.githubusercontent.com/$repository/refs/heads/$default_branch/docs/consumer/verification-metadata.xml \
+    https://raw.githubusercontent.com/$repository/refs/heads/$default_branch/docs/consumer/verification-keyring.keys
+gpg --show-keys --with-fingerprint gradle/verification-keyring.keys</code></pre>
+<p>The last command has to print this fingerprint: <code>$fingerprint</code>. The <a href="https://github.com/$repository#accept-only-plugins-signed-by-framefork">documentation</a> on GitHub has the same one. Then commit both files.</p>
+<ul>
+<li>If your build has these two files already, do not overwrite them. Add the <code>trusted-key</code> and the key to yours.</li>
+<li>No other group is checked, so keep the <code>content</code> filter. Libraries from this server are not checked either.</li>
+<li>Never run Gradle with <code>--write-verification-metadata</code>: it accepts every file that it finds.</li>
+</ul>
+</details>

@@ -1,6 +1,7 @@
-"""Makes everything in the Maven repository that does not come from a release: maven-metadata.xml for each artifact, and the pages for people.
+"""Makes everything in the Maven repository that does not come from a release: maven-metadata.xml for each artifact, and the pages for people with
+their icons.
 
-pages.py DIRECTORY writes them there. Only libraries.toml and the records are read, so the same records always give the same bytes."""
+pages.py DIRECTORY writes them there. Only libraries.toml, the records, the templates and the icons are read, so the same records always give the same bytes."""
 import hashlib
 import sys
 from html import escape
@@ -13,6 +14,10 @@ from configuration import version_key
 from refused import Refused
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
+ICONS = Path(__file__).resolve().parent.parent / "icons"
+# At the root of the Maven repository, where browsers look for them even without a link. Once published, a name has to stay here: the sync never deletes a file,
+# and stops if the bucket has one that it does not know.
+ICON_NAMES = ("apple-touch-icon.png", "favicon.ico")
 LIBRARY_ROW = '<tr><td><a href="/$name/">$title</a><br/>$summary</td><td><code>$version</code></td><td class="date">$date</td></tr>\n'
 VERSION_ROW = '<tr><td><code>$version</code></td><td class="date">$date</td><td><a href="https://github.com/$repository/releases/tag/$tag" aria-label="Release notes of $version">Release notes</a>$note</td></tr>\n'
 ARTIFACT_ROW = '<tr><td><code>$name</code><br/>$description$note</td><td><a href="/$artifact/maven-metadata.xml" aria-label="metadata of $name">metadata</a></td></tr>\n'
@@ -33,7 +38,7 @@ def page(title, summary, template, **values):
 
 def build(settings, known):
     """{path: content}. known: the records of all releases whose files are in the Maven repository. Nothing here mentions any other version."""
-    output, rows = {}, []
+    output, rows, signatures = {}, [], []
     for library in settings.libraries:
         releases = sorted((record for record in known if record["library"] == library.name), key=lambda record: version_key(record["version"]), reverse=True)
         if not releases:
@@ -51,9 +56,11 @@ def build(settings, known):
         output[f"{library.name}/index.html"] = library_page(library, releases, offered, recommended(usable))
         newest = recommended(usable)
         rows.append(render(LIBRARY_ROW, name=library.name, title=library.title, summary=library.summary, version=newest["version"], date=date(newest)))
-    output["index.html"] = page("framefork Maven repository", "Releases of framefork's own projects.", "root.html",
+        signatures.append(render((TEMPLATES / "root_signatures.html").read_text(encoding="utf-8"), name=library.name, title=library.title, settings_plugin=library.settings_plugin,
+                                 repository=library.repository, default_branch=library.default_branch, fingerprint=fingerprint(library)))
+    output["index.html"] = page("framefork Maven repository", "Releases of framefork's own projects.", "root.html", signatures=Html("".join(signatures)),
                                 libraries=Html("".join(rows) or '<tr><td colspan="3">Nothing is published yet.</td></tr>\n'))
-    return output
+    return output | {name: (ICONS / name).read_bytes() for name in ICON_NAMES}
 
 
 def containing(artifact, releases):
@@ -63,6 +70,10 @@ def containing(artifact, releases):
 def recommended(releases):
     """The newest version, but no alpha, beta, milestone or release candidate as long as there is any other."""
     return next((release for release in releases if "-" not in release["version"]), releases[0])
+
+
+def fingerprint(library):
+    return " ".join(library.signing_key[i:i + 4] for i in range(0, 40, 4))
 
 
 def date(release):
@@ -98,10 +109,9 @@ def library_page(library, releases, offered, setup):
             having = containing(artifact, offered)
             note = "" if newest in having else f" Last published in {having[0]['version']}." if having else " Every version of it is withdrawn."
             artifacts.append(render(ARTIFACT_ROW, artifact=artifact, name=artifact.rpartition("/")[2].removesuffix(".gradle.plugin"), description=description, note=note))
-    key = library.signing_key
     return page(
         library.title, library.summary, "library.html", repository=library.repository, default_branch=library.default_branch, settings_plugin=library.settings_plugin,
-        version=setup["version"], fingerprint=" ".join(key[i:i + 4] for i in range(0, 40, 4)), artifacts=Html("".join(artifacts)),
+        version=setup["version"], fingerprint=fingerprint(library), artifacts=Html("".join(artifacts)),
         versions=Html("".join(render(VERSION_ROW, version=release["version"], date=date(release), repository=library.repository, tag=release["tag"],
                                         note=f". Withdrawn: {library.withdrawn[release['version']]}" if release["version"] in library.withdrawn else "") for release in releases)))
 

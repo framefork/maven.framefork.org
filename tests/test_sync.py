@@ -96,11 +96,11 @@ class SyncTest(WithGitHub):
 
     @with_aws_cli
     def test_without_any_record(self):
-        """The first run of all. It writes only the root page, which can be replaced, and so shows whether the key works."""
+        """The first run of all. It writes only the root page and the icons, which can be replaced, and so shows whether the key works."""
         self.assertEqual(self.sync(), [None] * 3)
-        self.assertEqual(self.r2.uploads(), ["index.html"])
+        self.assertEqual(self.r2.uploads(), [*pages.ICON_NAMES, "index.html"])
         self.assertIn(b"Nothing is published yet.", self.r2.contents()["index.html"])
-        self.assertEqual(self.verify(), (None, "2 addresses checked, 0 problems\n"))
+        self.assertEqual(self.verify(), (None, "4 addresses checked, 0 problems\n"))
         self.assertEqual(self.sync(), [None] * 3)
         self.assertEqual(self.r2.uploads(), [])
 
@@ -121,7 +121,8 @@ class SyncTest(WithGitHub):
         files = [path for path in order if path.endswith((".jar", ".module", ".asc", ".md5", "0.sha1"))]
         self.assertEqual(len(files) > 20 and last(*files) < first(*poms), True)
         self.assertLess(last(*poms), first(*markers))
-        self.assertEqual(order[-6:], [METADATA, f"{METADATA}.sha1", f"{MARKER}/maven-metadata.xml", f"{MARKER}/maven-metadata.xml.sha1", "acorn/index.html", "index.html"])
+        self.assertEqual(order[-8:], [METADATA, f"{METADATA}.sha1", f"{MARKER}/maven-metadata.xml", f"{MARKER}/maven-metadata.xml.sha1", *pages.ICON_NAMES,
+                                      "acorn/index.html", "index.html"])
 
         headers = {path: tuple(headers.values()) for path, (_, headers, _) in self.r2.files.items()}
         for path, expected in {
@@ -129,6 +130,7 @@ class SyncTest(WithGitHub):
             JAR + ".asc": ("text/plain", FOREVER), JAR + ".md5": ("text/plain", FOREVER), JAR + ".sha1": ("text/plain", FOREVER),
             METADATA: ("application/xml", "no-cache, no-transform"), f"{METADATA}.sha1": ("text/plain", "no-cache, no-transform"),
             "acorn/index.html": ("text/html; charset=utf-8", "public, max-age=300, no-transform"),
+            "favicon.ico": ("image/x-icon", "public, max-age=86400, no-transform"), "apple-touch-icon.png": ("image/png", "public, max-age=86400, no-transform"),
         }.items():
             self.assertEqual(headers[path], expected, path)
         self.assertEqual(self.verify()[0], None)
@@ -148,7 +150,8 @@ class SyncTest(WithGitHub):
         self.sync()
         self.record(VERSION)
         self.assertEqual(self.sync(), [None] * 3)
-        self.assertEqual(set(self.r2.uploads()), set(self.files[VERSION]) | set(pages.build(configuration.load(self.root), records.load_all(self.root, configuration.load(self.root)))))
+        derived = set(pages.build(configuration.load(self.root), records.load_all(self.root, configuration.load(self.root))))
+        self.assertEqual(set(self.r2.uploads()), set(self.files[VERSION]) | derived - set(pages.ICON_NAMES))
         self.assertEqual(self.r2.contents(), self.expected(OLD_VERSION, VERSION))
 
     def test_only_a_page_changes(self):
@@ -158,6 +161,65 @@ class SyncTest(WithGitHub):
         file.write_text(file.read_text().replace("Grows.", "Grows fast."))
         self.assertEqual(self.sync(), [None] * 3)
         self.assertEqual(self.r2.uploads(), ["acorn/index.html", "index.html"])
+
+    def icons(self):
+        """A copy of the directory with the icons, which a test may change."""
+        directory = self.outside / "icons"
+        shutil.copytree(pages.ICONS, directory)
+        self.patch(mock.patch.object(pages, "ICONS", directory))
+        return directory
+
+    def test_icons_come_into_a_bucket_without_them(self):
+        """What the bucket is like before the first sync with icons: complete, with pages that do not link to any."""
+        self.record(VERSION)
+        real = pages.build
+        with mock.patch.object(pages, "build", lambda *arguments: {path: content.replace(b"favicon", b"nothing") for path, content in real(*arguments).items() if path not in pages.ICON_NAMES}):
+            self.assertEqual(self.sync(), [None] * 3)
+        before = dict(self.r2.files)
+        self.assertNotIn("favicon.ico", before)
+        self.assertEqual(self.sync(), [None] * 3)
+        self.assertEqual(self.r2.uploads(), [*pages.ICON_NAMES, "acorn/index.html", "index.html"])
+        self.assertEqual({path: file for path, file in self.r2.files.items() if path not in self.r2.uploads()}, {path: file for path, file in before.items() if not path.endswith(".html")})
+        self.assertEqual(json.loads(self.outputs["new"]), [])
+        self.assertEqual(self.verify()[0], None)
+        self.assertEqual(self.sync(), [None] * 3)
+        self.assertEqual(self.r2.uploads(), [])
+
+    def test_changed_icon(self):
+        self.record(VERSION)
+        directory = self.icons()
+        self.sync()
+        before = dict(self.r2.files)
+        (directory / "favicon.ico").write_bytes(b"another icon")
+        self.assertEqual(self.sync(), [None] * 3)
+        self.assertEqual(self.r2.uploads(), ["favicon.ico"])
+        self.assertEqual(self.r2.contents()["favicon.ico"], b"another icon")
+        self.assertEqual({path for path in before if before[path] != self.r2.files[path]}, {"favicon.ico"})
+        self.assertEqual(self.verify()[0], None)
+
+    def test_icon_that_somebody_else_has_changed(self):
+        """Like a page, it is written again. No build uses it."""
+        self.record(VERSION)
+        self.sync()
+        self.r2.files["favicon.ico"] = (b"evil", {}, 0)
+        self.assertIn("/favicon.ico has other bytes than expected", self.verify()[1])
+        self.assertEqual(self.sync(), [None] * 3)
+        self.assertEqual(self.r2.uploads(), ["favicon.ico"])
+        self.assertEqual(self.verify()[0], None)
+
+    def test_icon_is_missing(self):
+        self.record(VERSION)
+        directory = self.icons()
+        self.sync()
+        del self.r2.files["apple-touch-icon.png"]
+        self.assertIn("/apple-touch-icon.png does not exist", self.verify()[1])
+        self.assertEqual(self.sync(), [None] * 3)
+        self.assertEqual(self.r2.uploads(), ["apple-touch-icon.png"])
+        (directory / "favicon.ico").unlink()
+        self.list()
+        with self.assertRaises(FileNotFoundError):
+            self.prepare()
+        self.assertEqual((self.outside / "outputs").read_text(), "", "there is no plan, so nothing is uploaded")
 
     @with_aws_cli
     def test_killed_half_way(self):
@@ -263,6 +325,7 @@ class SyncTest(WithGitHub):
         self.sync()
         for path, content, message in [
             ("evil.html", b"x", "'evil.html' is in the bucket, but in no record"),
+            ("favicon.png", b"x", "'favicon.png' is in the bucket, but in no record"),
             (f"{ARTIFACT}/0.3.0/acorn-0.3.0.jar", b"x", "is in the bucket, but in no record"),
             ("a\n::error::b", b"x", r"'a\n::error::b' is in the bucket, but in no record"),
             (JAR, b"the jaR", f"{JAR} has other bytes in the bucket than in the record"),
@@ -493,7 +556,7 @@ class SyncTest(WithGitHub):
             self.r2.files = {path: file for path, file in (good | changes.get("files", {})).items() if file}
             self.outputs["new"] = new
             return self.verify()
-        self.assertEqual(problems(), (None, "28 addresses checked, 0 problems\n"))
+        self.assertEqual(problems(), (None, "30 addresses checked, 0 problems\n"))
         self.assertIn(f"/{JAR} does not exist", problems(files={JAR: None})[1])
         self.assertIn(f"/{JAR} has other bytes than expected", problems(files={JAR: (b"the jar!", {}, 0)})[1])
         self.assertIn("/acorn/ has other bytes than expected", problems(files={"acorn/index.html": (b"x", {}, 0)})[1])

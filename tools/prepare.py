@@ -20,8 +20,9 @@ import release
 from refused import Refused, quoted
 
 FOREVER = "public, max-age=31536000, immutable, no-transform"
+DAY = "public, max-age=86400, no-transform"  # for the icons. They can change, but a browser need not ask for them on every visit
 CONTENT_TYPES = {".jar": "application/java-archive", ".pom": "application/xml", ".module": "application/json", ".xml": "application/xml", ".html": "text/html; charset=utf-8",
-                 ".asc": "text/plain", ".md5": "text/plain", ".sha1": "text/plain"}
+                 ".ico": "image/x-icon", ".png": "image/png", ".asc": "text/plain", ".md5": "text/plain", ".sha1": "text/plain"}
 
 
 def describe(content):
@@ -69,14 +70,14 @@ def prepare(settings, known, listing):
 
     def file(path, content, number):
         forever = path in recorded
-        cache = FOREVER if forever else "public, max-age=300, no-transform" if path.endswith(".html") else "no-cache, no-transform"
+        cache = FOREVER if forever else DAY if path in pages.ICON_NAMES else "public, max-age=300, no-transform" if path.endswith(".html") else "no-cache, no-transform"
         return {"path": path, "body": str(number), "replace": not forever, "content_type": CONTENT_TYPES["." + path.rpartition(".")[2]], "cache_control": cache, **describe(content)}
 
     everything = uploads | changed
     files = [file(path, content, number) for number, (path, content) in enumerate(everything.items())]
     groups = [{"parallel": True, "files": [file for file in files if file["path"] in uploads and group_of(file["path"]) == number]} for number in range(3)]
-    # One after the other and in this order: each maven-metadata.xml with its .sha1 right behind it, then the pages, the root page last.
-    last = sorted((file for file in files if file["path"] in changed), key=lambda file: (file["path"].endswith(".html"), file["path"] == "index.html", file["path"]))
+    # One after the other and in this order: each maven-metadata.xml with its .sha1 right behind it, then the icons, then the pages, the root page last.
+    last = sorted((file for file in files if file["path"] in changed), key=lambda file: (file["path"].endswith(".html"), "/" not in file["path"], file["path"]))
     groups.append({"parallel": False, "files": last})
     expected = {path: file for record in complete for path, file in record["files"].items()} | {path: describe(content) for path, content in derived.items()}
     plan = {"listing": listing, "groups": groups, "expected": expected, "locked": locked(settings, recorded.keys() & (listing.keys() | uploads.keys()))}

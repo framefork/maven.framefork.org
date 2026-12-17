@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="description" content="Releases of framefork&#x27;s own projects."/>
 <title>framefork Maven repository</title>
-<link rel="icon" href="data:,"/>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
 <style>
 :root { color-scheme: light dark; --text: #1d2327; --muted: #59636b; --line: #d6dbdf; --code: #f3f5f6; --link: #0b5c8a; --page: #ffffff }
 @media (prefers-color-scheme: dark) { :root { --text: #e3e6e8; --muted: #a0a9b0; --line: #3a4147; --code: #22272b; --link: #7cc0ea; --page: #15191c } }
@@ -16,6 +17,10 @@ h2 { font-size: 1.2rem; margin: 2.2rem 0 .5rem }
 code, pre { font: .875rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace }
 :not(pre) > code { overflow-wrap: anywhere }
 pre { background: var(--code); padding: .9rem 1rem; overflow-x: auto; border-radius: 4px }
+details { border: 1px solid var(--line); border-radius: 4px; margin: .5rem 0; padding: 0 1rem }
+details[open] { padding-bottom: .3rem }
+summary { cursor: pointer; font-weight: 600; margin: 0 -1rem; padding: .6rem 1rem }
+summary + p { margin-top: .2rem }
 table { border-collapse: collapse; width: 100% }
 th, td { text-align: left; vertical-align: top; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid var(--line) }
 th:last-child, td:last-child { padding-right: 0 }
@@ -27,7 +32,90 @@ footer { margin-top: 3rem; font-size: .9rem }
 <body>
 <main>
 <h1>framefork Maven repository</h1>
-<p>Releases of <a href="https://github.com/framefork">framefork</a>'s own projects. The page of each one says how to use it. A published version never changes.</p>
+<p>Releases of <a href="https://github.com/framefork">framefork</a>'s own projects. A published version never changes. A framefork library that is not in the list below is on Maven Central, and needs nothing from here.</p>
+<details>
+<summary>Gradle: add the repository</summary>
+<p>In <code>settings.gradle.kts</code>, with Gradle 8.1 or newer:</p>
+<pre tabindex="0"><code id="gradle">// for Gradle plugins, has to be the first block of the file
+pluginManagement {
+    repositories {
+        maven {
+            name = &quot;framefork&quot;
+            url = uri(&quot;https://maven.framefork.org&quot;)
+            content { includeGroupAndSubgroups(&quot;org.framefork&quot;) }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+// for libraries
+dependencyResolutionManagement {
+    repositories {
+        maven {
+            name = &quot;framefork&quot;
+            url = uri(&quot;https://maven.framefork.org&quot;)
+            content { includeGroupAndSubgroups(&quot;org.framefork&quot;) }
+        }
+        mavenCentral()
+    }
+}</code></pre>
+<ul>
+<li>You need only the block for what you use. The page of each plugin has a block to copy, with the version.</li>
+<li>Keep the <code>content</code> filter: without it, Gradle asks this server for your other dependencies too.</li>
+<li>If a <code>build.gradle.kts</code> has its own <code>repositories</code> block, Gradle ignores the one for libraries here. Add the <code>maven</code> entry there instead.</li>
+</ul>
+</details>
+<details>
+<summary>Gradle: check the signatures of the Acorn</summary>
+<p>Gradle plugins run code in your build. With two files in the directory <code>gradle/</code>, Gradle refuses a plugin of the group <code>org.framefork.acorn</code> if it is not signed with framefork's key, or if somebody changed it. In the root directory of your build:</p>
+<pre tabindex="0"><code id="signatures-acorn">curl -fsS --create-dirs --output-dir gradle --remote-name-all \
+    https://raw.githubusercontent.com/framefork/acorn/refs/heads/main/docs/consumer/verification-metadata.xml \
+    https://raw.githubusercontent.com/framefork/acorn/refs/heads/main/docs/consumer/verification-keyring.keys
+gpg --show-keys --with-fingerprint gradle/verification-keyring.keys</code></pre>
+<p>The last command has to print this fingerprint: <code>E845 7D2A 038F 2D3D AA29 9412 0FDC 1B69 A9BF A044</code>. The <a href="https://github.com/framefork/acorn#accept-only-plugins-signed-by-framefork">documentation</a> on GitHub has the same one. Then commit both files.</p>
+<ul>
+<li>If your build has these two files already, do not overwrite them. Add the <code>trusted-key</code> and the key to yours.</li>
+<li>No other group is checked, so keep the <code>content</code> filter. Libraries from this server are not checked either.</li>
+<li>Never run Gradle with <code>--write-verification-metadata</code>: it accepts every file that it finds.</li>
+</ul>
+</details>
+<details>
+<summary>Gradle: check the signatures of the Oak &lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt; &amp; &#x27;x&#x27; $version</summary>
+<p>Gradle plugins run code in your build. With two files in the directory <code>gradle/</code>, Gradle refuses a plugin of the group <code>org.framefork.oak</code> if it is not signed with framefork's key, or if somebody changed it. In the root directory of your build:</p>
+<pre tabindex="0"><code id="signatures-oak">curl -fsS --create-dirs --output-dir gradle --remote-name-all \
+    https://raw.githubusercontent.com/framefork/oak/refs/heads/main/docs/consumer/verification-metadata.xml \
+    https://raw.githubusercontent.com/framefork/oak/refs/heads/main/docs/consumer/verification-keyring.keys
+gpg --show-keys --with-fingerprint gradle/verification-keyring.keys</code></pre>
+<p>The last command has to print this fingerprint: <code>E845 7D2A 038F 2D3D AA29 9412 0FDC 1B69 A9BF A044</code>. The <a href="https://github.com/framefork/oak#accept-only-plugins-signed-by-framefork">documentation</a> on GitHub has the same one. Then commit both files.</p>
+<ul>
+<li>If your build has these two files already, do not overwrite them. Add the <code>trusted-key</code> and the key to yours.</li>
+<li>No other group is checked, so keep the <code>content</code> filter. Libraries from this server are not checked either.</li>
+<li>Never run Gradle with <code>--write-verification-metadata</code>: it accepts every file that it finds.</li>
+</ul>
+</details>
+<details>
+<summary>Maven: add the repository</summary>
+<p>This is for libraries. The Gradle plugins do not work in Maven. In <code>pom.xml</code>:</p>
+<pre tabindex="0"><code id="maven-pom">&lt;repositories&gt;
+    &lt;repository&gt;
+        &lt;id&gt;framefork&lt;/id&gt;
+        &lt;url&gt;https://maven.framefork.org&lt;/url&gt;
+        &lt;snapshots&gt;&lt;enabled&gt;false&lt;/enabled&gt;&lt;/snapshots&gt;
+    &lt;/repository&gt;
+&lt;/repositories&gt;</code></pre>
+<p>With only this, Maven asks this server for all your other dependencies too, before it asks Maven Central. Two more files stop that. The first is <code>.mvn/maven.config</code>:</p>
+<pre tabindex="0"><code id="maven-config">-Daether.remoteRepositoryFilter.groupId=true
+-Daether.remoteRepositoryFilter.groupId.basedir=${session.rootDirectory}/.mvn/rrf</code></pre>
+<p>The second is <code>.mvn/rrf/groupId-framefork.txt</code>. Its name ends with the <code>id</code> of the repository:</p>
+<pre tabindex="0"><code id="maven-groups">org.framefork</code></pre>
+<ul>
+<li>This needs Maven 3.9.2 or newer. Older versions ignore the two files without a warning.</li>
+<li>Write each group on its own line. For Maven 3.9, <code>org.framefork</code> does not include the groups below it, such as <code>org.framefork.example</code>.</li>
+<li>Maven does not check signatures. Next to every jar and POM is its signature, with the ending <code>.asc</code>, so you can check a file by hand.</li>
+</ul>
+</details>
+<h2>Projects</h2>
 <table>
 <thead><tr><th>Project</th><th>Latest</th><th>Released</th></tr></thead>
 <tbody>
