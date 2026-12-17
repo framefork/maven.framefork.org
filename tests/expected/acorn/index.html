@@ -16,6 +16,10 @@ h2 { font-size: 1.2rem; margin: 2.2rem 0 .5rem }
 code, pre { font: .875rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace }
 :not(pre) > code { overflow-wrap: anywhere }
 pre { background: var(--code); padding: .9rem 1rem; overflow-x: auto; border-radius: 4px }
+details { border: 1px solid var(--line); border-radius: 4px; margin: .5rem 0; padding: 0 1rem }
+details[open] { padding-bottom: .3rem }
+summary { cursor: pointer; font-weight: 600; margin: 0 -1rem; padding: .6rem 1rem }
+summary + p { margin-top: .2rem }
 table { border-collapse: collapse; width: 100% }
 th, td { text-align: left; vertical-align: top; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid var(--line) }
 th:last-child, td:last-child { padding-right: 0 }

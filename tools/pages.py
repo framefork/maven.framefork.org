@@ -33,7 +33,7 @@ def page(title, summary, template, **values):
 
 def build(settings, known):
     """{path: content}. known: the records of all releases whose files are in the Maven repository. Nothing here mentions any other version."""
-    output, rows = {}, []
+    output, rows, signatures = {}, [], []
     for library in settings.libraries:
         releases = sorted((record for record in known if record["library"] == library.name), key=lambda record: version_key(record["version"]), reverse=True)
         if not releases:
@@ -51,7 +51,9 @@ def build(settings, known):
         output[f"{library.name}/index.html"] = library_page(library, releases, offered, recommended(usable))
         newest = recommended(usable)
         rows.append(render(LIBRARY_ROW, name=library.name, title=library.title, summary=library.summary, version=newest["version"], date=date(newest)))
-    output["index.html"] = page("framefork Maven repository", "Releases of framefork's own projects.", "root.html",
+        signatures.append(render((TEMPLATES / "root_signatures.html").read_text(encoding="utf-8"), name=library.name, title=library.title, settings_plugin=library.settings_plugin,
+                                 repository=library.repository, default_branch=library.default_branch, fingerprint=fingerprint(library)))
+    output["index.html"] = page("framefork Maven repository", "Releases of framefork's own projects.", "root.html", signatures=Html("".join(signatures)),
                                 libraries=Html("".join(rows) or '<tr><td colspan="3">Nothing is published yet.</td></tr>\n'))
     return output
 
@@ -63,6 +65,10 @@ def containing(artifact, releases):
 def recommended(releases):
     """The newest version, but no alpha, beta, milestone or release candidate as long as there is any other."""
     return next((release for release in releases if "-" not in release["version"]), releases[0])
+
+
+def fingerprint(library):
+    return " ".join(library.signing_key[i:i + 4] for i in range(0, 40, 4))
 
 
 def date(release):
@@ -98,10 +104,9 @@ def library_page(library, releases, offered, setup):
             having = containing(artifact, offered)
             note = "" if newest in having else f" Last published in {having[0]['version']}." if having else " Every version of it is withdrawn."
             artifacts.append(render(ARTIFACT_ROW, artifact=artifact, name=artifact.rpartition("/")[2].removesuffix(".gradle.plugin"), description=description, note=note))
-    key = library.signing_key
     return page(
         library.title, library.summary, "library.html", repository=library.repository, default_branch=library.default_branch, settings_plugin=library.settings_plugin,
-        version=setup["version"], fingerprint=" ".join(key[i:i + 4] for i in range(0, 40, 4)), artifacts=Html("".join(artifacts)),
+        version=setup["version"], fingerprint=fingerprint(library), artifacts=Html("".join(artifacts)),
         versions=Html("".join(render(VERSION_ROW, version=release["version"], date=date(release), repository=library.repository, tag=release["tag"],
                                         note=f". Withdrawn: {library.withdrawn[release['version']]}" if release["version"] in library.withdrawn else "") for release in releases)))
 

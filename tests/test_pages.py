@@ -89,7 +89,7 @@ class PagesTest(unittest.TestCase):
         for path, content in build().items():
             if path.endswith(".html"):
                 tags = {element.tag for element in elements(content)}
-                self.assertLessEqual(tags, set("html head meta title link style body main footer h1 h2 p a code pre ul li table thead tbody tr th td br".split()))
+                self.assertLessEqual(tags, set("html head meta title link style body main footer h1 h2 p a code pre ul li details summary table thead tbody tr th td br".split()))
                 self.assertFalse([name for element in elements(content) for name in element.attrib if name.startswith("on") or name in ("src", "style")])
                 self.assertNotIn(b"url(", content.replace(b"url = uri(", b""))
                 self.assertNotIn(b"@import", content)
@@ -154,6 +154,23 @@ class PagesTest(unittest.TestCase):
         output = pages.build(settings(), [])
         self.assertEqual(list(output), ["index.html"])
         self.assertIn(b"Nothing is published yet.", output["index.html"])
+        self.assertNotIn(b"signatures-", output["index.html"], "there is no plugin yet that anybody could check")
+
+    def test_the_instructions_of_the_start_page(self):
+        """They are closed at first, and work without JavaScript. howto_build.py runs them."""
+        every = elements(build()["index.html"])
+        instructions = [element for element in every if element.tag == "details"]
+        self.assertEqual([element.find("summary").text.split(":")[0] for element in instructions], ["Gradle", "Gradle", "Gradle", "Maven"], "the signatures of acorn and of oak")
+        self.assertFalse([element for element in instructions if element.attrib])
+        ids = [element.get("id") for element in every if element.get("id")]
+        self.assertEqual(ids, ["gradle", "signatures-acorn", "signatures-oak", "maven-pom", "maven-config", "maven-groups"])
+
+    def test_the_fingerprint_is_the_key_of_the_library(self):
+        changed = settings()
+        changed.libraries[0] = dataclasses.replace(changed.libraries[0], signing_key="0123456789ABCDEF" * 2 + "01234567")
+        content = pages.build(changed, ACORN)["index.html"].decode()
+        self.assertIn("<code>0123 4567 89AB CDEF 0123 4567 89AB CDEF 0123 4567</code>", content)
+        self.assertNotIn("E845", content)
 
     def test_command(self):
         """Writes everything, the checksums included, and does not depend on the encoding of the machine."""
@@ -163,7 +180,7 @@ class PagesTest(unittest.TestCase):
             self.assertEqual({path.relative_to(directory).as_posix(): path.read_bytes() for path in Path(directory).rglob("*") if path.is_file()}, build())
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run([sys.executable, "-B", "-X", "warn_default_encoding", "-W", "error::EncodingWarning", "-c",
-                                     "import sys; sys.path.insert(0, 'tools'); import configuration, pages; pages.page('x', 'x', 'root.html', libraries=''); configuration.load('.')"],
+                                     "import sys; sys.path.insert(0, 'tools'); import configuration, pages; pages.page('x', 'x', 'root.html', libraries='', signatures=''); configuration.load('.')"],
                                     cwd=support.ROOT, capture_output=True, text=True)
             self.assertEqual((result.returncode, result.stderr), (0, ""))
 
@@ -171,6 +188,8 @@ class PagesTest(unittest.TestCase):
         """The real configuration. Without its withdrawn versions, because the release here is invented."""
         real = configuration.load(support.ROOT)
         records.load_all(support.ROOT, real)
+        for library in real.libraries:
+            self.assertEqual([artifact for artifact in library.artifacts if not artifact.startswith("org/framefork/")], [], "the start page tells Gradle and Maven to ask only for this group")
         for library in real.libraries:
             changed = dataclasses.replace(real, libraries=[dataclasses.replace(library, withdrawn={})])
             elements(pages.build(changed, [record(library.name, "0.8.0", "2026-12-20T10:11:12Z", *library.artifacts)])[f"{library.name}/index.html"])
