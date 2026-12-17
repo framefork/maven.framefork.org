@@ -18,7 +18,13 @@ The index files `maven-metadata.xml` and the pages are generated from the record
 
 ## Publish a version
 
-You need [`gh`](https://cli.github.com) with a login, Python 3.12 or newer, GnuPG, and a clean checkout of the newest `main`.
+The last job of the library's release workflow opens the pull request, as a draft. Look at "Files changed": it has to show exactly one new file below `releases/`. Publish only a release that you started yourself. Then mark the pull request as ready and merge it.
+
+If that job failed, the release itself is complete. Read its message, and choose "Re-run failed jobs" in the run of the library. If that does not help, open the pull request yourself with the command below.
+
+### Open the pull request yourself
+
+This is for repairs, and for several versions at once. You need [`gh`](https://cli.github.com) with a login, Python 3.12 or newer, GnuPG, and a clean checkout of the newest `main`.
 
 ```bash
 python3 tools/new_release.py --open framefork-gradle-plugins 0.8.0
@@ -26,9 +32,13 @@ python3 tools/new_release.py --open framefork-gradle-plugins 0.8.0
 
 The command checks the release completely, commits the record on a new branch and opens the pull request. Without `--open` it only prints the last two commands. You can name several versions.
 
+If the push is refused because the branch exists already, a failed job has left it behind. Check that it has no open pull request, delete the branch on GitHub and in your clone, and run `new_release.py` again.
+
+### Merge it
+
 The check `Check` derives the record again from GitHub and compares it with the one in the pull request. The artifact `pages` of that run holds the pages as they will look.
 
-**Merging publishes the version for good.** Nobody can replace or remove it afterwards. A mistake needs a new version. Merge soon after you open the pull request: whoever can push to its branch can change it until then.
+**Merging publishes the version for good.** Nobody can replace or remove it afterwards. A mistake needs a new version. Merge soon after the pull request is open: whoever can push to its branch can change it until then.
 
 After the merge, look at the run of `Sync`:
 
@@ -166,6 +176,7 @@ The environment `r2` also has the secret `R2_ENDPOINT`, because the address cont
 ## What protects what
 
 - **Published files:** the lock rules of the bucket. The upload key can neither change them nor overwrite or delete a locked file. An administrator of the Cloudflare account can.
+- **The merge:** only an administrator of this repository can merge. The GitHub App `release-maven-framefork-org`, which opens the pull requests of the release workflows, cannot.
 - **The upload key:** only the branch `main` can use the environment `r2`, and only two steps of `Sync` get the key.
 - **What gets published:** the checks of the zip. They cover its origin, its signatures, its paths and its contents. `Sync` repeats them before an upload.
 - **People who use the libraries:** the signatures. framefork-gradle-plugins describes [how Gradle checks them](https://github.com/framefork/framefork-gradle-plugins#accept-only-plugins-signed-by-framefork).
