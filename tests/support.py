@@ -94,7 +94,7 @@ class Key:
 
 
 def library(signing_key="0" * 40):
-    return Library(name="acorn", title="Acorn", summary="Grows.", settings_plugin="org.framefork.acorn", repository="framefork/acorn", repository_id=7, default_branch="main",
+    return Library(title="Acorn", summary="Grows.", settings_plugin="org.framefork.acorn", repository="framefork/acorn", repository_id=7, default_branch="main",
                    signing_key=signing_key, artifacts={ARTIFACT: "The acorn.", MARKER: "The plugin."}, maven_central_versions=[OLD_VERSION])
 
 

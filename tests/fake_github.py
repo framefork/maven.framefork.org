@@ -58,7 +58,6 @@ else:
 '''
 LIBRARY = '''
 [[library]]
-name = "{name}"
 title = "The {name}"
 summary = "Grows."
 settings_plugin = "org.framefork.{name}"

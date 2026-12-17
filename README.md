@@ -21,7 +21,7 @@ The index files `maven-metadata.xml` and the pages are generated from the record
 You need [`gh`](https://cli.github.com) with a login, Python 3.12 or newer, GnuPG, and a clean checkout of the newest `main`.
 
 ```bash
-python3 tools/new_release.py --open gradle-plugins 0.8.0
+python3 tools/new_release.py --open framefork-gradle-plugins 0.8.0
 ```
 
 The command checks the release completely, commits the record on a new branch and opens the pull request. Without `--open` it only prints the last two commands. You can name several versions.
@@ -71,10 +71,10 @@ The workflow [Status](.github/workflows/status.yml) compares the records with Gi
 
 A deleted release cannot come back, because GitHub never accepts its version number again. The bucket then has the only copy of the files:
 
-1. Save the files. This command needs `jq`, and uses `gradle-plugins` `0.8.0` as the example:
+1. Save the files. This command needs `jq`, and uses `framefork-gradle-plugins` `0.8.0` as the example:
 
    ```bash
-   jq -r '.files | keys[]' releases/gradle-plugins/0.8.0.json |
+   jq -r '.files | keys[]' releases/framefork-gradle-plugins/0.8.0.json |
      while read -r file; do curl -fsS --create-dirs -o "saved/$file" "https://maven.framefork.org/$file" || break; done
    ```
 
@@ -101,6 +101,8 @@ If the bucket itself is gone, [run the settings script](#change-the-bucket-or-th
 ## Add a library or an artifact
 
 A library has to release with the [shared workflow](https://github.com/framefork/framefork-gradle-plugins/blob/main/RELEASING.md#releasing-the-other-framefork-repositories) of framefork-gradle-plugins, and needs immutable releases switched on.
+
+**The name of a library is the name of its repository on GitHub.** The tools take it from there, for the directory of its records, the address of its page and the commands. The name needs lower-case letters, digits and hyphens only.
 
 1. Add a `[[library]]` to `libraries.toml`, or the new artifact to `[library.artifacts]`. The comments in the file explain each field. This command prints `repository_id`:
 

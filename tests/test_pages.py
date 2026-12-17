@@ -40,9 +40,9 @@ OAK = [record("oak", "1.0.0", "2026-05-06T07:08:09Z", "org/framefork/oak/org.fra
 
 def settings():
     acorn = support.library("E8457D2A038F2D3DAA2994120FDC1B69A9BFA044")
-    oak = dataclasses.replace(acorn, name="oak", title="Oak " + HOSTILE, summary=HOSTILE, repository="framefork/oak", repository_id=8, settings_plugin="org.framefork.oak",
+    oak = dataclasses.replace(acorn, title="Oak " + HOSTILE, summary=HOSTILE, repository="framefork/oak", repository_id=8, settings_plugin="org.framefork.oak",
                               artifacts={"org/framefork/oak/org.framefork.oak.gradle.plugin": HOSTILE, "org/framefork/oak": "Never published."})
-    pine = dataclasses.replace(acorn, name="pine", title="Pine", summary="Has no release yet.")
+    pine = dataclasses.replace(acorn, title="Pine", summary="Has no release yet.", repository="framefork/pine")
     return dataclasses.replace(support.configuration("keys"), libraries=[acorn, oak, pine])
 
 

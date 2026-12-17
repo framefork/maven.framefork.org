@@ -9,10 +9,10 @@ signer_workflow = "framefork/framefork-gradle-plugins/.github/workflows/shared-m
 lock_digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 [[library]]
-name = "gradle-plugins"       # also the address of its page, https://maven.framefork.org/gradle-plugins/
 title = "framefork Gradle plugins"
 summary = "Convention plugins for the builds of the framefork libraries: toolchains, static analysis, tests and publishing."
 settings_plugin = "org.framefork.build"    # the page shows how to apply it. A library without one needs another template first
+# The part behind the slash is the name of the library: releases/<name>/ has its records, and https://maven.framefork.org/<name>/ is its page.
 repository = "framefork/framefork-gradle-plugins"
 repository_id = 1291430427    # stays the same when the repository is renamed, and differs if somebody creates a new one with the old name
 default_branch = "main"       # the only branch that may release
