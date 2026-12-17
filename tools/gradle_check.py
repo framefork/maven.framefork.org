@@ -14,7 +14,7 @@ import web
 from refused import Refused
 from verify import PUBLIC
 
-LIBRARY = "gradle-plugins"
+LIBRARY = "framefork-gradle-plugins"
 KEY_CHECK = ("verification-metadata.xml", "verification-keyring.keys")
 FILES = "https://raw.githubusercontent.com"
 MAX_BYTES = 1024 * 1024

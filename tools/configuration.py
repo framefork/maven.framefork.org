@@ -15,7 +15,6 @@ ARTIFACT = re.compile(r"[a-z][A-Za-z0-9._-]*(?:/[A-Za-z](?:[A-Za-z0-9._-]*[A-Za-
 
 @dataclass(frozen=True, kw_only=True)
 class Library:
-    name: str
     title: str
     summary: str
     settings_plugin: str
@@ -27,6 +26,11 @@ class Library:
     artifacts: dict[str, str]  # directory: description
     maven_central_versions: list[str]
     withdrawn: dict[str, str] = field(default_factory=dict)  # version: reason
+
+    @property
+    def name(self):
+        """Always the name of the repository on GitHub. It is also the directory of the records and of the page."""
+        return self.repository.partition("/")[2]
 
     @property
     def settings_artifact(self):
@@ -81,7 +85,6 @@ def load(root):
     for library in libraries:
         check_library(library, configuration)
     for what, values in {
-        "name": [library.name for library in libraries],
         "repository": [library.repository.lower() for library in libraries],  # GitHub does not distinguish them
         "repository_id": [str(library.repository_id) for library in libraries],
         "artifact": [artifact.lower() for library in libraries for artifact in library.artifacts],  # macOS and Windows do not distinguish them
@@ -107,8 +110,7 @@ def check_types(table):
 
 def check_library(library, configuration):
     for what, value, pattern in [
-        ("name", library.name, "[a-z][a-z0-9-]*"),
-        ("repository", library.repository, "framefork/[A-Za-z0-9._-]+"),
+        ("repository", library.repository, "framefork/[a-z][a-z0-9-]*"),  # the name is a directory, so it has no capitals and no dots
         ("default_branch", library.default_branch, "[A-Za-z0-9][A-Za-z0-9._/-]*"),
         ("signing_key", library.signing_key, "[0-9A-F]{40}"),
         *(("artifact", artifact, ARTIFACT) for artifact in library.artifacts),

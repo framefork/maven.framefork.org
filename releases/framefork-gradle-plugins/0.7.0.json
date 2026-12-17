@@ -1,5 +1,5 @@
 {
-  "library": "gradle-plugins",
+  "library": "framefork-gradle-plugins",
   "version": "0.7.0",
   "tag": "v0.7.0",
   "commit": "92da69ac351fe63b174a6e5ae289124983941d3b",

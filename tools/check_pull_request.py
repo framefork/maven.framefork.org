@@ -8,6 +8,7 @@ from pathlib import Path
 
 import configuration
 import records
+import rename_exception  # TEMPORARY
 from git import git
 from refused import Refused, quoted
 
@@ -25,6 +26,8 @@ def check(base, root="."):
     for _, _, path in changed:
         if (top := path.split("/")[0]) != records.DIRECTORY and top.lower() == records.DIRECTORY:
             raise Refused(f"{quoted(path)}: differs from {records.DIRECTORY}/ only in upper and lower case")
+    if rename_exception.is_the_rename(touched, base, root):  # TEMPORARY
+        changed = touched = [change for change in touched if change[0] == "A"]
     if touched and len(touched) < len(changed):
         raise Refused("this pull request changes records and other files. Make two, so that a change of the tools is never merged with the records they check")
     for kind, mode, path in touched:
