@@ -1,6 +1,7 @@
-"""Makes everything in the Maven repository that does not come from a release: maven-metadata.xml for each artifact, and the pages for people.
+"""Makes everything in the Maven repository that does not come from a release: maven-metadata.xml for each artifact, and the pages for people with
+their icons.
 
-pages.py DIRECTORY writes them there. Only libraries.toml and the records are read, so the same records always give the same bytes."""
+pages.py DIRECTORY writes them there. Only libraries.toml, the records, the templates and the icons are read, so the same records always give the same bytes."""
 import hashlib
 import sys
 from html import escape
@@ -13,6 +14,10 @@ from configuration import version_key
 from refused import Refused
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
+ICONS = Path(__file__).resolve().parent.parent / "icons"
+# At the root of the Maven repository, where browsers look for them even without a link. Once published, a name has to stay here: the sync never deletes a file,
+# and stops if the bucket has one that it does not know.
+ICON_NAMES = ("apple-touch-icon.png", "favicon.ico")
 LIBRARY_ROW = '<tr><td><a href="/$name/">$title</a><br/>$summary</td><td><code>$version</code></td><td class="date">$date</td></tr>\n'
 VERSION_ROW = '<tr><td><code>$version</code></td><td class="date">$date</td><td><a href="https://github.com/$repository/releases/tag/$tag" aria-label="Release notes of $version">Release notes</a>$note</td></tr>\n'
 ARTIFACT_ROW = '<tr><td><code>$name</code><br/>$description$note</td><td><a href="/$artifact/maven-metadata.xml" aria-label="metadata of $name">metadata</a></td></tr>\n'
@@ -55,7 +60,7 @@ def build(settings, known):
                                  repository=library.repository, default_branch=library.default_branch, fingerprint=fingerprint(library)))
     output["index.html"] = page("framefork Maven repository", "Releases of framefork's own projects.", "root.html", signatures=Html("".join(signatures)),
                                 libraries=Html("".join(rows) or '<tr><td colspan="3">Nothing is published yet.</td></tr>\n'))
-    return output
+    return output | {name: (ICONS / name).read_bytes() for name in ICON_NAMES}
 
 
 def containing(artifact, releases):

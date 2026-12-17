@@ -185,6 +185,7 @@ Some tests of the sync need the AWS CLI, and are skipped without it.
 - After a wanted change of the pages, `python3 tests/test_pages.py --write` writes the expected pages again.
 - [`tests/gradle_build.py`](tests/gradle_build.py) runs a real Gradle build against a local copy of the repository. It needs the internet, so you start it by hand.
 - [`tests/howto_build.py`](tests/howto_build.py) does the same for the instructions of the start page, with Gradle and Maven. Run it after a change of them.
+- If `icons/framefork.png` changes, [`icons/make.py`](icons/make.py) makes the icons of the pages from it. Commit the results.
 - `tests/pack.py` is a copy from framefork-gradle-plugins. If it changes there, copy it.
 
 ## License

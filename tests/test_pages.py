@@ -5,6 +5,7 @@ import dataclasses
 import io
 import random
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -55,11 +56,16 @@ def elements(content):
     return list(ElementTree.fromstring(content).iter())
 
 
+def png_size(content):
+    assert content.startswith(b"\x89PNG\r\n\x1a\n") and b"IEND" in content[-8:]
+    return struct.unpack(">II", content[16:24])
+
+
 class PagesTest(unittest.TestCase):
     maxDiff = None
 
     def test_expected_files(self):
-        output = build()
+        output = {path: content for path, content in build().items() if path not in pages.ICON_NAMES}  # they are in the directory icons
         self.assertEqual(sorted(output), sorted(path.relative_to(EXPECTED).as_posix() for path in EXPECTED.rglob("*") if path.is_file()))
         for path, content in output.items():
             with self.subTest(path):
@@ -77,7 +83,7 @@ class PagesTest(unittest.TestCase):
         for path in output:
             if path.endswith(".html"):
                 for element in elements(output[path]):
-                    if (link := element.get("href")) is None or link == "data:,":
+                    if (link := element.get("href")) is None:
                         continue
                     if link.startswith("/"):
                         local.add(link[1:] + ("index.html" if link.endswith("/") else ""))
@@ -93,6 +99,25 @@ class PagesTest(unittest.TestCase):
                 self.assertFalse([name for element in elements(content) for name in element.attrib if name.startswith("on") or name in ("src", "style")])
                 self.assertNotIn(b"url(", content.replace(b"url = uri(", b""))
                 self.assertNotIn(b"@import", content)
+
+    def test_icons(self):
+        """Every page has them, and their addresses work from the page of a library too."""
+        output = build()
+        for path, content in output.items():
+            if path.endswith(".html"):
+                links = {element.get("rel"): element.get("href") for element in elements(content) if element.tag == "link"}
+                self.assertEqual(links, {"icon": "/favicon.ico", "apple-touch-icon": "/apple-touch-icon.png"}, path)
+        ico = output["favicon.ico"]
+        self.assertEqual(struct.unpack("<HHH", ico[:6]), (0, 1, 3))
+        for number, size in enumerate((16, 32, 48)):
+            width, height, length, start = struct.unpack("<BB6xII", ico[6 + 16 * number:22 + 16 * number])
+            self.assertEqual((width, height, png_size(ico[start:start + length])), (size, size, (size, size)))
+        self.assertEqual(png_size(output["apple-touch-icon.png"]), (180, 180))
+        self.assertLess(sum(len(output[name]) for name in pages.ICON_NAMES), 30_000)
+
+    def test_icons_are_not_in_a_directory(self):
+        """So they can never be the file of a version, or lie beside a page."""
+        self.assertFalse([name for name in pages.ICON_NAMES if "/" in name])
 
     def test_every_text_is_escaped(self):
         for path in ("index.html", "oak/index.html"):
@@ -152,7 +177,7 @@ class PagesTest(unittest.TestCase):
 
     def test_no_release(self):
         output = pages.build(settings(), [])
-        self.assertEqual(list(output), ["index.html"])
+        self.assertEqual(set(output), {"index.html", *pages.ICON_NAMES})
         self.assertIn(b"Nothing is published yet.", output["index.html"])
         self.assertNotIn(b"signatures-", output["index.html"], "there is no plugin yet that anybody could check")
 
@@ -199,6 +224,8 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--write"]:
         shutil.rmtree(EXPECTED, ignore_errors=True)
         for path, content in build().items():
+            if path in pages.ICON_NAMES:
+                continue
             (EXPECTED / path).parent.mkdir(parents=True, exist_ok=True)
             (EXPECTED / path).write_bytes(content)
     else:

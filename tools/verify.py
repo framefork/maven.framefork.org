@@ -1,6 +1,6 @@
 """Looks at https://maven.framefork.org like everybody does, without any key: verify.py NEW BROKEN, two JSON lists of "<library> <version>" from prepare.py.
 
-Compares with the records: every file of the new versions and of the newest version of each library, and each maven-metadata.xml and page. A file that does
+Compares with the records: every file of the new versions and of the newest version of each library, and each maven-metadata.xml, page and icon. A file that does
 not exist has to be a 404, and maven-metadata.xml must not be kept by a cache."""
 import json
 import sys
