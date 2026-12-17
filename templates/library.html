@@ -1,0 +1,40 @@
+<h1>$title</h1>
+<p>$summary</p>
+<p><a href="https://github.com/$repository">Source and documentation</a></p>
+<h2>Set up</h2>
+<p>At the top of <code>settings.gradle.kts</code>:</p>
+<pre tabindex="0"><code id="setup">pluginManagement {
+    repositories {
+        maven {
+            name = &quot;framefork&quot;
+            url = uri(&quot;https://maven.framefork.org&quot;)
+            content { includeGroupAndSubgroups(&quot;$settings_plugin&quot;) }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id(&quot;$settings_plugin&quot;) version &quot;$version&quot;
+}</code></pre>
+<p>Keep the <code>content</code> filter: it stops Gradle from asking this server for anything but these plugins. The other plugins need no version, because this one brings them.</p>
+<h2>Accept only plugins signed by framefork</h2>
+<p>Gradle plugins run code in your build. With two files in the directory <code>gradle/</code> of your repository, Gradle refuses a plugin of the group <code>$settings_plugin</code> that is not signed with framefork's key:</p>
+<ul>
+<li><a href="https://github.com/$repository/blob/refs/heads/$default_branch/docs/consumer/verification-metadata.xml"><code>verification-metadata.xml</code></a></li>
+<li><a href="https://github.com/$repository/blob/refs/heads/$default_branch/docs/consumer/verification-keyring.keys"><code>verification-keyring.keys</code></a>, with the key <code>$fingerprint</code></li>
+</ul>
+<p>The <a href="https://github.com/$repository#accept-only-plugins-signed-by-framefork">documentation</a> has the complete steps.</p>
+<h2>Versions</h2>
+<table>
+<thead><tr><th>Version</th><th>Released</th><th>Changes</th></tr></thead>
+<tbody>
+$versions</tbody>
+</table>
+<h2>Artifacts</h2>
+<table>
+<thead><tr><th>Artifact</th><th>Metadata</th></tr></thead>
+<tbody>
+$artifacts</tbody>
+</table>

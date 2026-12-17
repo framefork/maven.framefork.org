@@ -1,0 +1,107 @@
+name: Sync
+
+# Makes the bucket equal to the records on main. Every push does the same complete comparison, whatever it changes, so a run that did not happen or did not
+# finish is made up for by the next one.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time. If several wait, GitHub keeps only the newest. That is enough, because each run takes the newest main and not the commit that started it.
+# A run from another branch does nothing. It has a group of its own, so that it cannot push out a waiting run of main.
+concurrency:
+  group: sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The only job with the key of the bucket, which only the steps "List the bucket" and "Upload" get. They run bucket.py, which reads nothing from a library.
+  sync:
+    name: Sync to the bucket
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: r2
+    permissions:
+      attestations: read
+      contents: read
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+      new: ${{ steps.prepare.outputs.new }}
+      broken: ${{ steps.prepare.outputs.broken }}
+    steps:
+      # main, so that repeating an old run cannot bring back old pages.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+
+      - name: Remember the commit
+        id: commit
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # The check of a zip depends on the bytes that Python's zipfile writes, so the version changes only on purpose.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+
+      - name: Show the version of the AWS CLI
+        run: aws --version
+
+      - name: List the bucket
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -B tools/bucket.py list "$RUNNER_TEMP/listing.json"
+
+      # Downloads and reads the zips of the releases. It has no key.
+      - name: Prepare the upload
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tools/prepare.py "$RUNNER_TEMP/listing.json" "$RUNNER_TEMP/upload"
+
+      # Also after a failure, if there is a plan: one broken release must not hold up the others. The run stays red all the same.
+      - name: Upload
+        if: ${{ !cancelled() && steps.prepare.outputs.planned == 'true' }}
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python -B tools/bucket.py upload "$RUNNER_TEMP/upload"
+
+  # What everybody gets, through the public address and without any secret.
+  verify:
+    name: Verify the public repository
+    needs: sync
+    if: ${{ !cancelled() && needs.sync.outputs.new != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.sync.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+
+      - name: Compare the public files with the records
+        env:
+          BROKEN: ${{ needs.sync.outputs.broken }}
+          NEW: ${{ needs.sync.outputs.new }}
+        run: python -B tools/verify.py "$NEW" "$BROKEN"
+
+      # Only for a new version. Otherwise a new Gradle on the runner could turn a run red that has changed nothing. Gradle and the JDK are the runner's, so
+      # nothing has to be installed.
+      - name: Build with the block from the page
+        if: needs.sync.outputs.new != '[]'
+        run: JAVA_HOME="$JAVA_HOME_21_X64" python -B tools/gradle_check.py gradle

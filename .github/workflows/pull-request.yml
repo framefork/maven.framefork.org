@@ -1,0 +1,57 @@
+name: Pull request
+
+# This workflow has no secret and cannot change anything. A pull request can change the workflow and the tools, and then its own version of them runs here.
+# So a green check proves nothing about such a pull request. READ IT BEFORE MERGING: after the merge its code runs on main, which may use the environment
+# r2 with the upload key.
+on:
+  pull_request:
+    branches:
+      - main
+    # edited: a pull request that gets another base branch has to be checked against that one.
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # The rule for main requires the check with this name. Do not rename the job, and do not give it an `if`: a skipped job counts as passed.
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      attestations: read
+      contents: read
+    steps:
+      # The commit that merging would make, and its first parent, the present main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # The check of a zip depends on the bytes that Python's zipfile writes, so the version changes only on purpose.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+
+      - name: Test the tools
+        run: python -B -m unittest discover --start-directory tests
+
+      - name: Check the records
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tools/check_pull_request.py 'HEAD^1'
+
+      # To look at before merging: download and unpack it, run `python3 -m http.server` in that directory, and open http://localhost:8000.
+      - name: Make the pages
+        run: python -B tools/pages.py "$RUNNER_TEMP/pages"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages
+          path: ${{ runner.temp }}/pages
+          if-no-files-found: error
+          retention-days: 14

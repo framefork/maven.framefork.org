@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="description" content="&lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt; &amp; &#x27;x&#x27; $version"/>
+<title>Oak &lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt; &amp; &#x27;x&#x27; $version</title>
+<link rel="icon" href="data:,"/>
+<style>
+:root { color-scheme: light dark; --text: #1d2327; --muted: #59636b; --line: #d6dbdf; --code: #f3f5f6; --link: #0b5c8a; --page: #ffffff }
+@media (prefers-color-scheme: dark) { :root { --text: #e3e6e8; --muted: #a0a9b0; --line: #3a4147; --code: #22272b; --link: #7cc0ea; --page: #15191c } }
+body { margin: 0 auto; max-width: 56rem; padding: 1.5rem 1rem 3rem; font: 1rem/1.55 system-ui, sans-serif; color: var(--text); background: var(--page) }
+a { color: var(--link) }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 1.2rem 0 .4rem }
+h2 { font-size: 1.2rem; margin: 2.2rem 0 .5rem }
+code, pre { font: .875rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace }
+:not(pre) > code { overflow-wrap: anywhere }
+pre { background: var(--code); padding: .9rem 1rem; overflow-x: auto; border-radius: 4px }
+table { border-collapse: collapse; width: 100% }
+th, td { text-align: left; vertical-align: top; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid var(--line) }
+th:last-child, td:last-child { padding-right: 0 }
+footer { color: var(--muted) }
+.date { white-space: nowrap }
+footer { margin-top: 3rem; font-size: .9rem }
+</style>
+</head>
+<body>
+<main>
+<h1>Oak &lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt; &amp; &#x27;x&#x27; $version</h1>
+<p>&lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt; &amp; &#x27;x&#x27; $version</p>
+<p><a href="https://github.com/framefork/oak">Source and documentation</a></p>
+<h2>Set up</h2>
+<p>At the top of <code>settings.gradle.kts</code>:</p>
+<pre tabindex="0"><code id="setup">pluginManagement {
+    repositories {
+        maven {
+            name = &quot;framefork&quot;
+            url = uri(&quot;https://maven.framefork.org&quot;)
+            content { includeGroupAndSubgroups(&quot;org.framefork.oak&quot;) }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id(&quot;org.framefork.oak&quot;) version &quot;1.0.0&quot;
+}</code></pre>
+<p>Keep the <code>content</code> filter: it stops Gradle from asking this server for anything but these plugins. The other plugins need no version, because this one brings them.</p>
+<h2>Accept only plugins signed by framefork</h2>
+<p>Gradle plugins run code in your build. With two files in the directory <code>gradle/</code> of your repository, Gradle refuses a plugin of the group <code>org.framefork.oak</code> that is not signed with framefork's key:</p>
+<ul>
+<li><a href="https://github.com/framefork/oak/blob/refs/heads/main/docs/consumer/verification-metadata.xml"><code>verification-metadata.xml</code></a></li>
+<li><a href="https://github.com/framefork/oak/blob/refs/heads/main/docs/consumer/verification-keyring.keys"><code>verification-keyring.keys</code></a>, with the key <code>E845 7D2A 038F 2D3D AA29 9412 0FDC 1B69 A9BF A044</code></li>
+</ul>
+<p>The <a href="https://github.com/framefork/oak#accept-only-plugins-signed-by-framefork">documentation</a> has the complete steps.</p>
+<h2>Versions</h2>
+<table>
+<thead><tr><th>Version</th><th>Released</th><th>Changes</th></tr></thead>
+<tbody>
+<tr><td><code>1.0.0</code></td><td class="date">2026-05-06</td><td><a href="https://github.com/framefork/oak/releases/tag/v1.0.0" aria-label="Release notes of 1.0.0">Release notes</a></td></tr>
+</tbody>
+</table>
+<h2>Artifacts</h2>
+<table>
+<thead><tr><th>Artifact</th><th>Metadata</th></tr></thead>
+<tbody>
+<tr><td><code>org.framefork.oak</code><br/>&lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt; &amp; &#x27;x&#x27; $version</td><td><a href="/org/framefork/oak/org.framefork.oak.gradle.plugin/maven-metadata.xml" aria-label="metadata of org.framefork.oak">metadata</a></td></tr>
+</tbody>
+</table>
+</main>
+<footer><a href="/">framefork Maven repository</a> · <a href="https://github.com/framefork">framefork on GitHub</a></footer>
+</body>
+</html>
