@@ -1,4 +1,7 @@
 """The complete check: that every part runs, and that only the listed old versions get the weaker rules."""
+import contextlib
+import dataclasses
+import io
 import json
 import tempfile
 import unittest
@@ -75,6 +78,22 @@ class ReleaseTest(unittest.TestCase):
                 self.check(files, version, gh=attestation())
                 with self.assertRaisesRegex(Refused, "no valid attestation"):
                     self.check(files, version, central=files)
+
+    def test_key_that_was_revoked_after_the_release(self):
+        files = self.files()
+        with tempfile.TemporaryDirectory() as directory:
+            certificate = self.key.home / "openpgp-revocs.d" / f"{self.key.fingerprint}.rev"
+            revoked = support.Key(directory, "other")
+            self.addCleanup(revoked.stop_agent)
+            revoked.gpg("--import", input=self.key.public())
+            revoked.gpg("--import", input=certificate.read_bytes().replace(b":-----BEGIN", b"-----BEGIN"))
+            (Path(directory) / f"{self.key.fingerprint}.asc").write_bytes(revoked.gpg("--armor", "--export", self.key.fingerprint))
+            changed = dataclasses.replace(self.configuration, keys=Path(directory))
+            with FakeGh(json.dumps([attestation()])), contextlib.redirect_stdout(io.StringIO()):
+                arguments = changed, changed.library("acorn"), VERSION, COMMIT, support.zip_of(files)
+                self.assertEqual(release.check(*arguments, recorded=True), files)
+                with self.assertRaisesRegex(Refused, "the key has been revoked"):
+                    release.check(*arguments)
 
     def test_commit(self):
         files = self.files()

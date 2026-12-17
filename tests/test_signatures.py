@@ -1,3 +1,5 @@
+import contextlib
+import io
 import subprocess
 import tempfile
 import unittest
@@ -94,7 +96,22 @@ class SignaturesTest(unittest.TestCase):
 
     def test_expired_key(self):
         key = self.make_key("expired", "--faked-system-time", "20250101T000000!", expire="2025-03-01")
-        self.refuses(key.sign(FILES, "--faked-system-time", "20250102T000000!"), "the key has expired", key)
+        signed = key.sign(FILES, "--faked-system-time", "20250102T000000!")
+        self.refuses(signed, "the key has expired", key)
+        self.accepts_only_if_recorded(signed, key, "the key has expired since the version was published")
+
+    def accepts_only_if_recorded(self, signed, key, warning):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            signatures.check(signed, key.fingerprint, self.keys, recorded=True)
+        self.assertEqual([line for line in output.getvalue().splitlines()], [f"::warning::{path}.asc: {warning}" for path in (JAR, POM)])
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(Refused, "not exactly one valid signature"):
+            signatures.check(signed | {JAR: b"another jar"}, key.fingerprint, self.keys, recorded=True)
+
+    def test_key_that_expired_excuses_nothing_else(self):
+        key = self.make_key("expired-text", "--faked-system-time", "20250101T000000!", expire="2025-03-01")
+        signed = key.sign(FILES, "--faked-system-time", "20250102T000000!", "--textmode")
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(Refused, "not a signature of the exact bytes"):
+            signatures.check(signed, key.fingerprint, self.keys, recorded=True)
 
     def test_revoked_key(self):
         key = self.make_key("revoked")
@@ -104,6 +121,7 @@ class SignaturesTest(unittest.TestCase):
         key.gpg("--import", str(certificate))
         (self.keys / f"{key.fingerprint}.asc").write_bytes(key.public())
         self.refuses(signed, "the key has been revoked", key)
+        self.accepts_only_if_recorded(signed, key, "the key has been revoked since the version was published")
 
     def test_sha1(self):
         self.refuses(self.key.sign(FILES, "--digest-algo", "SHA1", "--allow-weak-digest-algos"), "the signature uses SHA-1")

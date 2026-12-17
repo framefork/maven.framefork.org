@@ -1,25 +1,23 @@
 """Lets a real Gradle build a project with the block from the page of the plugins, against a Maven repository on this machine. Not part of the normal tests,
 because Gradle downloads the other plugins from the internet. Needs a JDK 21 or newer:
 
-    python3 tests/gradle_build.py GRADLE ZIP...
+    python3 tests/gradle_build.py [--key-check DIRECTORY] GRADLE ZIP...
 
-GRADLE: the command of Gradle 9. ZIP: maven-repository.zip of one or more releases. The page recommends the newest of them, so that is what Gradle gets."""
+GRADLE: the command of Gradle 9. ZIP: maven-repository.zip of one or more releases. The page recommends the newest of them, so that is what Gradle gets.
+DIRECTORY: docs/consumer of framefork-gradle-plugins. Then Gradle accepts only plugins that are signed with framefork's key."""
+import argparse
 import functools
 import http.server
-import subprocess
-import sys
 import tempfile
 import threading
-import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import support
 import archive
 import configuration
+import gradle_check
 import pages
-
-PUBLIC = "https://maven.framefork.org"
-LIBRARY = "gradle-plugins"
+from gradle_check import KEY_CHECK, LIBRARY, PUBLIC
 
 
 def tree(zips, directory):
@@ -39,12 +37,7 @@ def write(files, directory):
         (directory / path).write_bytes(content)
 
 
-def block(directory):
-    page = ElementTree.fromstring((directory / LIBRARY / "index.html").read_bytes())
-    return page.find(".//code[@id='setup']").text
-
-
-def main(gradle, *zips):
+def main(gradle, zips, key_check):
     requests = []
 
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -54,25 +47,25 @@ def main(gradle, *zips):
         def log_error(self, *_):
             pass
 
-    with tempfile.TemporaryDirectory() as name:
-        root = Path(name)
-        tree(zips, root / "repository")
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=root / "repository"))
+    with tempfile.TemporaryDirectory() as directory:
+        tree(zips, Path(directory))
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=directory))
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        settings = block(root / "repository")
+        settings = gradle_check.block((Path(directory) / LIBRARY / "index.html").read_bytes())
         local = settings.replace(f'url = uri("{PUBLIC}")', f'url = uri("http://127.0.0.1:{server.server_port}")\n            isAllowInsecureProtocol = true')
         assert local != settings, "the page does not name the public address"
-        write({
-            "settings.gradle.kts": local.encode(),
-            "modules/acorn/build.gradle.kts": b'plugins { id("org.framefork.build.library-published") }\n',
-            "modules/acorn/src/main/java/org/example/Acorn.java": b"package org.example;\n\n/** An acorn. */\n@org.jspecify.annotations.NullMarked\npublic final class Acorn {\n}\n",
-        }, root / "project")
-        result = subprocess.run([gradle, "--gradle-user-home", root / "home", "--project-dir", root / "project", "--no-daemon", "--console=plain", ":acorn:compileJava"])
-        server.shutdown()
-        print(*requests, sep="\n")
-        assert (root / "project/modules/acorn/build/classes/java/main/org/example/Acorn.class").is_file() and not result.returncode, "the build failed"
-        print("the build with the block from the page works")
+        try:
+            gradle_check.build(gradle, local, {name: (key_check / name).read_bytes() for name in KEY_CHECK} if key_check else {})
+        finally:
+            server.shutdown()
+            print(*requests, sep="\n")
+    print("the build with the block from the page works")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--key-check", metavar="DIRECTORY", type=Path)
+    parser.add_argument("gradle", metavar="GRADLE")
+    parser.add_argument("zips", metavar="ZIP", nargs="+")
+    options = parser.parse_args()
+    main(options.gradle, options.zips, options.key_check)
